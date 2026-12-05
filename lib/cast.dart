@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:xml/xml.dart';
 
+import 'media_server.dart';
 import 'media_utils.dart';
 
 /// Native helpers (Android: open Cast / Bluetooth settings, multicast lock).
@@ -49,8 +50,7 @@ const _avt = 'urn:schemas-upnp-org:service:AVTransport:1';
 /// Minimal DLNA / UPnP AV "media controller": discovers renderers (smart TVs)
 /// and pushes media to them. Local files are served by a tiny HTTP server.
 class DlnaCaster {
-  HttpServer? _server;
-  String? _servedPath;
+  final MediaServer _media = MediaServer();
   DlnaDevice? device;
 
   static Future<List<DlnaDevice>> discover(
@@ -120,7 +120,7 @@ class DlnaCaster {
   Future<void> cast(DlnaDevice target, String source,
       {Duration startAt = Duration.zero}) async {
     device = target;
-    final url = isNetwork(source) ? source : await _serve(source);
+    final url = isNetwork(source) ? source : await _media.urlFor(source);
     final title = _esc(displayName(source));
     final mime = mimeFor(source);
     final cls = isAudioFile(source) ? 'object.item.audioItem.musicTrack' : 'object.item.videoItem';
@@ -157,8 +157,7 @@ class DlnaCaster {
       } catch (_) {}
     }
     device = null;
-    await _server?.close(force: true);
-    _server = null;
+    await _media.close();
   }
 
   Future<void> _soap(String action, String args) async {
@@ -185,73 +184,6 @@ class DlnaCaster {
     } finally {
       client.close(force: true);
     }
-  }
-
-  Future<String> _serve(String path) async {
-    _servedPath = path;
-    if (_server == null) {
-      _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
-      _server!.listen(_handle);
-    }
-    final ip = await _localIp();
-    final ext = extOf(path);
-    return 'http://$ip:${_server!.port}/media${ext.isEmpty ? '' : '.$ext'}';
-  }
-
-  Future<void> _handle(HttpRequest req) async {
-    final res = req.response;
-    final path = _servedPath;
-    if (path == null || !File(path).existsSync()) {
-      res.statusCode = HttpStatus.notFound;
-      await res.close();
-      return;
-    }
-    final file = File(path);
-    final len = await file.length();
-    var start = 0;
-    var end = len - 1;
-    res.headers.set('Content-Type', mimeFor(path));
-    res.headers.set('Accept-Ranges', 'bytes');
-    res.headers.set('transferMode.dlna.org', 'Streaming');
-    res.headers.set('contentFeatures.dlna.org',
-        'DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000');
-    final range = req.headers.value('range');
-    if (range != null) {
-      final m = RegExp(r'bytes=(\d*)-(\d*)').firstMatch(range);
-      if (m != null) {
-        final a = m.group(1)!, b = m.group(2)!;
-        if (a.isEmpty && b.isNotEmpty) {
-          start = len - int.parse(b);
-        } else {
-          if (a.isNotEmpty) start = int.parse(a);
-          if (b.isNotEmpty) end = int.parse(b);
-        }
-        if (start < 0) start = 0;
-        if (end >= len) end = len - 1;
-        res.statusCode = HttpStatus.partialContent;
-        res.headers.set('Content-Range', 'bytes $start-$end/$len');
-      }
-    }
-    res.contentLength = end - start + 1;
-    try {
-      if (req.method != 'HEAD') await res.addStream(file.openRead(start, end + 1));
-      await res.close();
-    } catch (_) {
-      // TV closed the connection (normal when seeking).
-    }
-  }
-
-  static Future<String> _localIp() async {
-    final candidates = <String>[];
-    for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
-      for (final a in i.addresses) {
-        if (!a.isLoopback) candidates.add(a.address);
-      }
-    }
-    bool private(String ip) =>
-        ip.startsWith('192.168.') || ip.startsWith('10.') || RegExp(r'^172\.(1[6-9]|2\d|3[01])\.').hasMatch(ip);
-    return candidates.firstWhere(private,
-        orElse: () => candidates.isNotEmpty ? candidates.first : '127.0.0.1');
   }
 
   static String _esc(String s) => s

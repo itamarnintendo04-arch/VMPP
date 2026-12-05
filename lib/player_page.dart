@@ -7,9 +7,12 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import 'cast.dart';
 import 'l10n.dart';
+import 'media_server.dart';
 import 'media_utils.dart';
 import 'settings.dart';
 import 'settings_page.dart';
+import 'tv/tv_client.dart';
+import 'tv/tv_remote.dart';
 
 class PlayerPage extends StatefulWidget {
   const PlayerPage({
@@ -32,6 +35,8 @@ class _PlayerPageState extends State<PlayerPage> {
   late final VideoController controller = VideoController(player);
   final _subs = <StreamSubscription<dynamic>>[];
   final _caster = DlnaCaster();
+  final _media = MediaServer();
+  String? _externalSub;
   Timer? _saveTimer;
   Timer? _sleepTimer;
   String? _current;
@@ -72,6 +77,7 @@ class _PlayerPageState extends State<PlayerPage> {
       if (uri == _current) return;
       _current = uri;
       _subDelay = 0;
+      _externalSub = null;
       s.addRecent(uri);
       _resume(uri);
       if (mounted) setState(() {});
@@ -136,6 +142,7 @@ class _PlayerPageState extends State<PlayerPage> {
       sub.cancel();
     }
     _caster.stop();
+    _media.close();
     player.dispose();
     super.dispose();
   }
@@ -180,6 +187,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final r = await FilePicker.platform.pickFiles(type: FileType.any);
     final path = r?.files.single.path;
     if (path == null) return;
+    _externalSub = path;
     await player.setSubtitleTrack(SubtitleTrack.uri(path, title: displayName(path)));
   }
 
@@ -399,6 +407,15 @@ class _PlayerPageState extends State<PlayerPage> {
   void _showCast() {
     _sheet<void>((ctx) => ListView(shrinkWrap: true, children: [
           ListTile(
+            leading: const Icon(Icons.connected_tv),
+            title: Text(ctx.tr('vmpp_tv')),
+            subtitle: Text(ctx.tr('vmpp_tv_sub')),
+            onTap: () {
+              Navigator.pop(ctx);
+              _castVmppTv();
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.tv),
             title: Text(ctx.tr('cast_dlna')),
             subtitle: Text(ctx.tr('cast_dlna_sub')),
@@ -440,6 +457,39 @@ class _PlayerPageState extends State<PlayerPage> {
         content: Text(body),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('close')))],
       ),
+    );
+  }
+
+  Future<void> _castVmppTv() async {
+    final device = await showDialog<TvDevice>(
+      context: context,
+      builder: (_) => const TvPickerDialog(),
+    );
+    final src = _current;
+    if (device == null || src == null || !mounted) return;
+    final client = TvClient(device);
+    try {
+      final url = isNetwork(src) ? src : await _media.urlFor(src);
+      final sub = _externalSub == null ? null : await _media.urlFor(_externalSub!);
+      await player.pause();
+      await client.play(
+        url: url,
+        title: displayName(src),
+        position: player.state.position,
+        subtitleUrl: sub,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('${context.tr('cast_failed')}: $e')));
+      }
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => TvRemoteDialog(client: client, title: displayName(src)),
     );
   }
 

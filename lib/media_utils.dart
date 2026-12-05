@@ -47,6 +47,8 @@ String mimeFor(String path) {
     'flv': 'video/x-flv', 'mp3': 'audio/mpeg', 'flac': 'audio/flac',
     'wav': 'audio/wav', 'aac': 'audio/aac', 'm4a': 'audio/mp4',
     'ogg': 'audio/ogg', 'opus': 'audio/ogg', 'wma': 'audio/x-ms-wma',
+    'srt': 'application/x-subrip', 'vtt': 'text/vtt', 'ass': 'text/x-ssa',
+    'ssa': 'text/x-ssa', 'sub': 'text/plain', 'smi': 'text/plain', 'txt': 'text/plain',
   };
   return map[e] ?? (isAudioFile(path) ? 'audio/mpeg' : 'video/mp4');
 }

@@ -27,6 +27,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-android, path: VMPP-android.apk }
 
+  android-tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: bash tool/setup_platforms.sh android
+      - name: Make VMPP TV a separate app (own id and name)
+        run: |
+          perl -pi -e 's/applicationId\s*=?\s*"com\.vmpp\.vmpp"/applicationId = "com.vmpp.tv"/' android/app/build.gradle*
+          perl -pi -e 's/android:label="VMPP"/android:label="VMPP TV"/' android/app/src/main/AndroidManifest.xml
+          grep -n "applicationId" android/app/build.gradle*
+      - run: flutter build apk --release -t lib/main_tv.dart
+      - run: mv build/app/outputs/flutter-apk/app-release.apk VMPP-TV-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: VMPP-TV-android, path: VMPP-TV-android.apk }
+
   windows:
     runs-on: windows-2022
     steps:
@@ -86,10 +105,25 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [android, windows, linux, macos, ios]
+    needs: [android, android-tv, windows, linux, macos, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
       - uses: softprops/action-gh-release@v2
-        with: { files: 'dist/*' }
+        with:
+          name: VMPP ${{ github.ref_name }}
+          files: 'dist/*'
+          body: |
+            ## VMPP – Video And Music Player Premium
+
+            | מכשיר | קובץ |
+            |---|---|
+            | Android (טלפון / טאבלט) | `VMPP-android.apk` |
+            | טלוויזיה (Android TV / Google TV / TV Box) | `VMPP-TV-android.apk` |
+            | Windows | `VMPP-windows.zip` |
+            | macOS | `VMPP-macos.zip` |
+            | Linux | `VMPP-linux-x64.tar.gz` (צריך `sudo apt install libmpv2`) |
+            | iPhone / iPad | `VMPP-ios-unsigned.ipa` (התקנה דרך AltStore / Sideloadly) |
+
+            **שיקוף לטלוויזיה:** מתקינים את `VMPP-TV-android.apk` בטלוויזיה ופותחים אותה. בטלפון מפעילים סרט ולוחצים על שיקוף ← VMPP TV. הטלפון והטלוויזיה צריכים להיות באותה רשת Wi‑Fi.

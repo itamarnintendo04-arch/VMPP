@@ -4,6 +4,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'home_page.dart';
 import 'settings.dart';
+import 'tv/tv_receiver_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,15 +14,18 @@ Future<void> main() async {
 }
 
 class VmppApp extends StatelessWidget {
-  const VmppApp({super.key, required this.settings});
+  const VmppApp({super.key, required this.settings, this.tvMode = false});
   final AppSettings settings;
+
+  /// VMPP TV: opens straight into the receiver screen.
+  final bool tvMode;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => MaterialApp(
-        title: 'VMPP',
+        title: tvMode ? 'VMPP TV' : 'VMPP',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
@@ -38,7 +42,9 @@ class VmppApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: HomePage(settings: settings),
+        home: tvMode
+            ? TvReceiverPage(settings: settings, standalone: true)
+            : HomePage(settings: settings),
       ),
     );
   }

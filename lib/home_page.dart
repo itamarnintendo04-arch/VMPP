@@ -9,6 +9,7 @@ import 'media_utils.dart';
 import 'player_page.dart';
 import 'settings.dart';
 import 'settings_page.dart';
+import 'tv/tv_receiver_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.settings});
@@ -114,6 +115,12 @@ class HomePage extends StatelessWidget {
                       icon: Icons.link,
                       label: context.tr('open_url'),
                       onTap: () => _openUrl(context),
+                    ),
+                    _BigButton(
+                      icon: Icons.connected_tv,
+                      label: context.tr('tv_mode'),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => TvReceiverPage(settings: settings))),
                     ),
                   ]),
                   const SizedBox(height: 24),
