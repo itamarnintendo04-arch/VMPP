@@ -8,7 +8,7 @@
 | **VMPP TV** (Android TV, Google TV, TV Box) | `VMPP-TV-android.apk` |
 | Windows | `VMPP-windows.zip` |
 | macOS | `VMPP-macos.zip` |
-| Linux | `VMPP-linux-x64.tar.gz` (דורש `sudo apt install libmpv2`) |
+| Linux | `VMPP-linux-x64.tar.gz` (דורש `sudo apt install libmpv2 libtorrent-rasterbar2.0`) |
 | iPhone / iPad | `VMPP-ios-unsigned.ipa` (התקנה עם AltStore / Sideloadly) |
 
 הקבצים נבנים אוטומטית ב־GitHub Actions: **Actions → Build VMPP → Artifacts**.
@@ -54,7 +54,7 @@ flutter run                              # או: flutter build apk / windows / m
 flutter build apk -t lib/main_tv.dart    # VMPP TV
 ```
 
-ב־Linux צריך קודם: `sudo apt install libmpv-dev mpv libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config`.
+ב־Linux צריך קודם: `sudo apt install libmpv-dev mpv libasound2-dev libtorrent-rasterbar-dev libboost-dev libssl-dev libgtk-3-dev ninja-build clang cmake pkg-config`.
 
 ## מבנה הקוד
 
