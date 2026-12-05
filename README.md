@@ -39,7 +39,7 @@ flutter pub get
 flutter run                              # או: flutter build apk / windows / macos / linux / ios
 ```
 
-ב־Linux צריך קודם: `sudo apt install libmpv-dev mpv libgtk-3-dev ninja-build clang cmake pkg-config`.
+ב־Linux צריך קודם: `sudo apt install libmpv-dev mpv libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config`.
 
 ## מבנה הקוד
 
