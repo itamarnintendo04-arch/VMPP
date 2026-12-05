@@ -490,6 +490,71 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
+  // ------------------------------------------------------------ seeking ----
+
+  /// Jumps backward (negative) or forward (positive) by [seconds].
+  Future<void> _seekBy(int seconds) async {
+    final dur = player.state.duration;
+    var target = player.state.position + Duration(seconds: seconds);
+    if (target < Duration.zero) target = Duration.zero;
+    if (dur > Duration.zero && target > dur) target = dur;
+    await player.seek(target);
+  }
+
+  /// Player controls with rewind / fast-forward buttons, double-tap seeking
+  /// on touch screens and the arrow keys on desktop.
+  Widget _withSeekControls(Widget video) {
+    final mobile = MaterialVideoControlsThemeData(
+      seekOnDoubleTap: true,
+      seekGesture: true,
+      primaryButtonBar: [
+        const Spacer(flex: 2),
+        MaterialCustomButton(
+          iconSize: 40,
+          icon: const Icon(Icons.replay_10),
+          onPressed: () => _seekBy(-10),
+        ),
+        const Spacer(),
+        const MaterialPlayOrPauseButton(iconSize: 56),
+        const Spacer(),
+        MaterialCustomButton(
+          iconSize: 40,
+          icon: const Icon(Icons.forward_10),
+          onPressed: () => _seekBy(10),
+        ),
+        const Spacer(flex: 2),
+      ],
+    );
+    final desktop = MaterialDesktopVideoControlsThemeData(
+      bottomButtonBar: [
+        const MaterialDesktopSkipPreviousButton(),
+        MaterialDesktopCustomButton(
+          icon: const Icon(Icons.replay_10),
+          onPressed: () => _seekBy(-10),
+        ),
+        const MaterialDesktopPlayOrPauseButton(),
+        MaterialDesktopCustomButton(
+          icon: const Icon(Icons.forward_10),
+          onPressed: () => _seekBy(10),
+        ),
+        const MaterialDesktopSkipNextButton(),
+        const MaterialDesktopVolumeButton(),
+        const MaterialDesktopPositionIndicator(),
+        const Spacer(),
+        const MaterialDesktopFullscreenButton(),
+      ],
+    );
+    return MaterialVideoControlsTheme(
+      normal: mobile,
+      fullscreen: mobile,
+      child: MaterialDesktopVideoControlsTheme(
+        normal: desktop,
+        fullscreen: desktop,
+        child: video,
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------- build ----
 
   @override
@@ -541,7 +606,7 @@ class _PlayerPageState extends State<PlayerPage> {
         Positioned.fill(
           child: ListenableBuilder(
             listenable: s,
-            builder: (context, _) => Video(
+            builder: (context, _) => _withSeekControls(Video(
               controller: controller,
               fit: _fit,
               subtitleViewConfiguration: SubtitleViewConfiguration(
@@ -549,7 +614,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 textAlign: TextAlign.center,
                 padding: EdgeInsets.fromLTRB(16, 16, 16, s.subBottom),
               ),
-            ),
+            )),
           ),
         ),
         // Music mode: show a cover when the file has no video stream.

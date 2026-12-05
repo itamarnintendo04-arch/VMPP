@@ -16,7 +16,7 @@ class AppSettings extends ChangeNotifier {
   int get subColor => _prefs.getInt('subColor') ?? 0xFFFFFFFF;
   set subColor(int v) => _setInt('subColor', v);
 
-  double get subBgOpacity => _prefs.getDouble('subBgOpacity') ?? 0.35;
+  double get subBgOpacity => _prefs.getDouble('subBgOpacity') ?? 0;
   set subBgOpacity(double v) => _setDouble('subBgOpacity', v);
 
   bool get subBold => _prefs.getBool('subBold') ?? true;
@@ -34,10 +34,14 @@ class AppSettings extends ChangeNotifier {
         color: Color(subColor),
         fontWeight: subBold ? FontWeight.bold : FontWeight.normal,
         height: 1.35,
-        backgroundColor: Colors.black.withValues(alpha: subBgOpacity),
+        backgroundColor:
+            subBgOpacity <= 0 ? Colors.transparent : Colors.black.withValues(alpha: subBgOpacity),
+        // Black outline so subtitles stay readable without a background box.
         shadows: const [
-          Shadow(blurRadius: 3, color: Colors.black, offset: Offset(1, 1)),
-          Shadow(blurRadius: 3, color: Colors.black, offset: Offset(-1, -1)),
+          Shadow(blurRadius: 2, color: Colors.black, offset: Offset(1.5, 1.5)),
+          Shadow(blurRadius: 2, color: Colors.black, offset: Offset(-1.5, -1.5)),
+          Shadow(blurRadius: 2, color: Colors.black, offset: Offset(1.5, -1.5)),
+          Shadow(blurRadius: 2, color: Colors.black, offset: Offset(-1.5, 1.5)),
         ],
       );
 
