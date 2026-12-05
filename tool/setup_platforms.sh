@@ -49,6 +49,9 @@ if [ -d macos ]; then
     done
   done
   patch 's#PRODUCT_NAME = vmpp#PRODUCT_NAME = VMPP#' macos/Runner/Configs/AppInfo.xcconfig
+  # media_kit / wakelock_plus need macOS 10.15+.
+  patch "s/platform :osx, '[0-9.]+'/platform :osx, '10.15'/" macos/Podfile
+  patch 's/MACOSX_DEPLOYMENT_TARGET = 10\.1[0-4];/MACOSX_DEPLOYMENT_TARGET = 10.15;/g' macos/Runner.xcodeproj/project.pbxproj
 fi
 
 # ---------------------------------------------------------------- Windows ----

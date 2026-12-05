@@ -31,7 +31,7 @@ jobs:
         with: { name: VMPP-android, path: VMPP-android.apk }
 
   windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
