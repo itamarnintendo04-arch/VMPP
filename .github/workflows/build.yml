@@ -41,6 +41,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: bash tool/setup_platforms.sh android
+        env: { VMPP_APP: tv }
       - name: Make VMPP TV a separate app (own id and name)
         run: |
           perl -pi -e 's/applicationId\s*=?\s*"com\.vmpp\.vmpp"/applicationId = "com.vmpp.tv"/' android/app/build.gradle*
@@ -60,6 +61,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: bash tool/setup_platforms.sh android
+        env: { VMPP_APP: torrents }
       - name: Make VMPP Torrents a separate app (own id and name)
         run: |
           perl -pi -e 's/applicationId\s*=?\s*"com\.vmpp\.vmpp"/applicationId = "com.vmpp.torrents"/' android/app/build.gradle*
@@ -155,6 +157,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: bash tool/setup_platforms.sh ios
+        env: { VMPP_APP: torrents }
       - name: Make VMPP Torrents a separate app (own bundle id and name)
         run: |
           perl -pi -e 's/PRODUCT_BUNDLE_IDENTIFIER = com\.vmpp\.vmpp;/PRODUCT_BUNDLE_IDENTIFIER = com.vmpp.torrents;/g' ios/Runner.xcodeproj/project.pbxproj

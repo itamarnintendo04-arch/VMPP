@@ -62,6 +62,7 @@
 ```bash
 # Flutter (stable)
 bash tool/setup_platforms.sh            # יוצר את תיקיות android/ios/windows/macos/linux
+# אייקון של אפליקציה אחרת: VMPP_APP=tv או VMPP_APP=torrents לפני הפקודה
 flutter pub get
 flutter run                              # או: flutter build apk / windows / macos / linux / ios
 flutter build apk -t lib/main_tv.dart    # VMPP TV
@@ -86,7 +87,8 @@ lib/
   settings.dart       – הגדרות שנשמרות במכשיר
   settings_page.dart  – מסך ההגדרות ועורך עיצוב הכתוביות
   l10n.dart           – תרגומים (עברית / English)
-tool/setup_platforms.sh – יוצר ומתאים את קבצי הפלטפורמות (הרשאות, Android TV, שם האפליקציה)
+tool/setup_platforms.sh – יוצר ומתאים את קבצי הפלטפורמות (הרשאות, Android TV, שם האפליקציה, אייקון)
+assets/icons/           – האייקונים: VMPP (כתום), VMPP TV (כחול), VMPP Torrents (סגול עם ברק)
 ```
 
 רישיון: חינמי לשימוש. מנוע הניגון (libmpv/FFmpeg) מופץ תחת LGPL/GPL.

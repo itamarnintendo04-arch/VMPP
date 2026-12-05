@@ -67,4 +67,42 @@ if [ -d linux ]; then
     patch 's#"vmpp"#"VMPP"#g' linux/my_application.cc 2>/dev/null || true
 fi
 
-echo "VMPP platforms ready: $PLATFORMS"
+# ------------------------------------------------------------------ Icons ----
+# Each app has its own icon: VMPP_APP = vmpp (default) | tv | torrents.
+APP_ICON="${VMPP_APP:-vmpp}"
+case "$APP_ICON" in
+  tv) ICON_BG="#163A8C" ;;
+  torrents) ICON_BG="#1F1B55" ;;
+  *) APP_ICON=vmpp; ICON_BG="#F26A12" ;;
+esac
+CFG=.dart_tool/vmpp_launcher_icons.yaml
+mkdir -p .dart_tool
+{
+  echo "flutter_launcher_icons:"
+  echo "  image_path: \"assets/icons/$APP_ICON.png\""
+  if [ -d android ]; then
+    echo "  android: \"launcher_icon\""
+    echo "  adaptive_icon_background: \"$ICON_BG\""
+    echo "  adaptive_icon_foreground: \"assets/icons/${APP_ICON}_fg.png\""
+  else
+    echo "  android: false"
+  fi
+  if [ -d ios ]; then
+    echo "  ios: true"
+    echo "  remove_alpha_ios: true"
+  else
+    echo "  ios: false"
+  fi
+  if [ -d windows ]; then
+    printf '  windows:\n    generate: true\n    image_path: "assets/icons/%s_rounded.png"\n    icon_size: 256\n' "$APP_ICON"
+  fi
+  if [ -d macos ]; then
+    printf '  macos:\n    generate: true\n    image_path: "assets/icons/%s_rounded.png"\n' "$APP_ICON"
+  fi
+} > "$CFG"
+if [ -d android ] || [ -d ios ] || [ -d windows ] || [ -d macos ]; then
+  flutter pub get
+  dart run flutter_launcher_icons -f "$CFG"
+fi
+
+echo "VMPP platforms ready: $PLATFORMS (icon: $APP_ICON)"
