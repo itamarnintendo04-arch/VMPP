@@ -44,7 +44,6 @@ PROPS
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
 beforeSettings { settings ->
   settings.pluginManagement.repositories { maven { url mirror } }
-  settings.dependencyResolutionManagement.repositories { maven { url mirror } }
 }
 allprojects {
   buildscript.repositories { maven { url mirror } }
