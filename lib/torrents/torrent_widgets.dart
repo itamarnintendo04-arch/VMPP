@@ -130,6 +130,8 @@ class TorrentSessionView extends StatelessWidget {
           );
         }
         final media = session.mediaFiles;
+        // VMPP Torrents: files become playable only once fully downloaded.
+        final canPlay = session.streaming || session.complete;
         return ListView(padding: const EdgeInsets.all(16), children: [
           TorrentStatusCard(session: session),
           if (hint != null) ...[
@@ -139,6 +141,12 @@ class TorrentSessionView extends StatelessWidget {
           const SizedBox(height: 16),
           if (session.ready) ...[
             Text(context.tr('torrent_files'), style: Theme.of(context).textTheme.titleLarge),
+            if (!canPlay)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(context.tr('wait_download'),
+                    style: TextStyle(color: cs.onSurfaceVariant)),
+              ),
             const SizedBox(height: 8),
             for (final f in media)
               Card(
@@ -151,15 +159,16 @@ class TorrentSessionView extends StatelessWidget {
                     IconButton(
                       tooltip: context.tr('vmpp_tv'),
                       icon: const Icon(Icons.connected_tv),
-                      onPressed: () => castTorrentFile(context, session, f),
+                      onPressed: canPlay ? () => castTorrentFile(context, session, f) : null,
                     ),
                     IconButton.filled(
                       tooltip: context.tr('play'),
                       icon: const Icon(Icons.play_arrow),
-                      onPressed: () => playTorrentFile(context, settings, session, f),
+                      onPressed:
+                          canPlay ? () => playTorrentFile(context, settings, session, f) : null,
                     ),
                   ]),
-                  onTap: () => playTorrentFile(context, settings, session, f),
+                  onTap: canPlay ? () => playTorrentFile(context, settings, session, f) : null,
                 ),
               ),
             if (media.isEmpty) Text(context.tr('torrent_no_media')),

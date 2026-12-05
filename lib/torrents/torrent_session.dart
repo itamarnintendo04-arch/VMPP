@@ -37,13 +37,17 @@ String torrentKey(String source) {
 /// One torrent: fetches metadata (for magnets), downloads in streaming
 /// order and exposes its media files as playable URLs.
 class TorrentSession extends ChangeNotifier {
-  TorrentSession({required this.source, required this.saveDir});
+  TorrentSession({required this.source, required this.saveDir, this.streaming = true});
 
   /// Magnet link or path to a .torrent file.
   final String source;
 
   /// Where the files are written.
   final Directory saveDir;
+
+  /// true: download in playback order so it can be watched while downloading
+  /// (VMPP). false: regular full download, watch when finished (VMPP Torrents).
+  final bool streaming;
 
   dt.MetadataDownloader? _meta;
   dt.TorrentTask? _task;
@@ -131,10 +135,10 @@ class TorrentSession extends ChangeNotifier {
     final task = dt.TorrentTask.newTask(
       m,
       saveDir.path,
-      true, // streaming: pieces in playback order
+      streaming, // streaming: pieces in playback order
       magnet != null && magnet.webSeeds.isNotEmpty ? magnet.webSeeds : null,
       magnet != null && magnet.acceptableSources.isNotEmpty ? magnet.acceptableSources : null,
-      dt.SequentialConfig.forVideoStreaming(),
+      streaming ? dt.SequentialConfig.forVideoStreaming() : null,
     );
     _task = task;
     await task.start();
@@ -148,11 +152,13 @@ class TorrentSession extends ChangeNotifier {
         } catch (_) {}
       }
     }
-    try {
-      // Prepares the files for reading while downloading. Its own HTTP server
-      // uses a fixed port, so a failure there is fine: we serve the bytes.
-      await task.startStreaming();
-    } catch (_) {}
+    if (streaming) {
+      try {
+        // Prepares the files for reading while downloading. Its own HTTP server
+        // uses a fixed port, so a failure there is fine: we serve the bytes.
+        await task.startStreaming();
+      } catch (_) {}
+    }
     model = m;
     if (paused) task.pause();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
@@ -171,6 +177,7 @@ class TorrentSession extends ChangeNotifier {
   Future<String> urlFor(dt.TorrentFileModel f) async {
     final local = localPathIfComplete(f);
     if (local != null) return local;
+    if (!streaming) throw StateError('The download has not finished yet');
     final task = _task!;
     return torrentMediaServer.streamUrl(
       '$key/${f.path}',

@@ -63,6 +63,7 @@ class TorrentManager extends ChangeNotifier {
     final session = TorrentSession(
       source: src,
       saveDir: Directory(p.join(base.path, torrentKey(src))),
+      streaming: false, // VMPP Torrents: watch once the download is complete
     );
     sessions.add(session);
     notifyListeners();

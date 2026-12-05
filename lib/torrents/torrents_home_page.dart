@@ -168,17 +168,21 @@ class _TorrentsHomePageState extends State<TorrentsHomePage> {
                         ),
                         if (s.ready && s.mediaFiles.isNotEmpty) ...[
                           const SizedBox(height: 8),
-                          Wrap(spacing: 8, children: [
+                          // Watching is available once the download is complete.
+                          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                             FilledButton.icon(
                               icon: const Icon(Icons.play_arrow),
                               label: Text(context.tr('watch')),
-                              onPressed: () => _quick(s, tv: false),
+                              onPressed: s.complete ? () => _quick(s, tv: false) : null,
                             ),
                             OutlinedButton.icon(
                               icon: const Icon(Icons.connected_tv),
                               label: const Text('VMPP TV'),
-                              onPressed: () => _quick(s, tv: true),
+                              onPressed: s.complete ? () => _quick(s, tv: true) : null,
                             ),
+                            if (!s.complete)
+                              Text(context.tr('wait_download_short'),
+                                  style: TextStyle(color: cs.onSurfaceVariant)),
                           ]),
                         ],
                       ]),
