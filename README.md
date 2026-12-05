@@ -33,7 +33,7 @@
 ## בנייה מקומית
 
 ```bash
-# Flutter 3.27+
+# Flutter (stable)
 bash tool/setup_platforms.sh            # יוצר את תיקיות android/ios/windows/macos/linux
 flutter pub get
 flutter run                              # או: flutter build apk / windows / macos / linux / ios

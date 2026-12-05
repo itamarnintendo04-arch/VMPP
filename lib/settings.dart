@@ -34,7 +34,7 @@ class AppSettings extends ChangeNotifier {
         color: Color(subColor),
         fontWeight: subBold ? FontWeight.bold : FontWeight.normal,
         height: 1.35,
-        backgroundColor: Colors.black.withOpacity(subBgOpacity),
+        backgroundColor: Colors.black.withValues(alpha: subBgOpacity),
         shadows: const [
           Shadow(blurRadius: 3, color: Colors.black, offset: Offset(1, 1)),
           Shadow(blurRadius: 3, color: Colors.black, offset: Offset(-1, -1)),
