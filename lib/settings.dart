@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Persistent app settings (subtitle style, language, recents, resume points).
+class AppSettings extends ChangeNotifier {
+  AppSettings._(this._prefs);
+  final SharedPreferences _prefs;
+
+  static Future<AppSettings> load() async =>
+      AppSettings._(await SharedPreferences.getInstance());
+
+  // ---- Subtitle style ----
+  double get subFontSize => _prefs.getDouble('subFontSize') ?? 34;
+  set subFontSize(double v) => _setDouble('subFontSize', v);
+
+  int get subColor => _prefs.getInt('subColor') ?? 0xFFFFFFFF;
+  set subColor(int v) => _setInt('subColor', v);
+
+  double get subBgOpacity => _prefs.getDouble('subBgOpacity') ?? 0.35;
+  set subBgOpacity(double v) => _setDouble('subBgOpacity', v);
+
+  bool get subBold => _prefs.getBool('subBold') ?? true;
+  set subBold(bool v) => _setBool('subBold', v);
+
+  double get subBottom => _prefs.getDouble('subBottom') ?? 36;
+  set subBottom(double v) => _setDouble('subBottom', v);
+
+  /// mpv `sub-codepage` value, or 'auto'.
+  String get subEncoding => _prefs.getString('subEncoding') ?? 'auto';
+  set subEncoding(String v) => _setString('subEncoding', v);
+
+  TextStyle subtitleTextStyle() => TextStyle(
+        fontSize: subFontSize,
+        color: Color(subColor),
+        fontWeight: subBold ? FontWeight.bold : FontWeight.normal,
+        height: 1.35,
+        backgroundColor: Colors.black.withOpacity(subBgOpacity),
+        shadows: const [
+          Shadow(blurRadius: 3, color: Colors.black, offset: Offset(1, 1)),
+          Shadow(blurRadius: 3, color: Colors.black, offset: Offset(-1, -1)),
+        ],
+      );
+
+  // ---- General ----
+  /// '' = system language, otherwise 'he' / 'en'.
+  String get language => _prefs.getString('language') ?? '';
+  set language(String v) => _setString('language', v);
+
+  bool get autoResume => _prefs.getBool('autoResume') ?? true;
+  set autoResume(bool v) => _setBool('autoResume', v);
+
+  // ---- Recents ----
+  List<String> get recents => _prefs.getStringList('recents') ?? const [];
+
+  void addRecent(String uri) {
+    final list = [uri, ...recents.where((e) => e != uri)];
+    _prefs.setStringList('recents', list.take(50).toList());
+    notifyListeners();
+  }
+
+  void removeRecent(String uri) {
+    _prefs.setStringList('recents', recents.where((e) => e != uri).toList());
+    notifyListeners();
+  }
+
+  void clearRecents() {
+    _prefs.remove('recents');
+    notifyListeners();
+  }
+
+  // ---- Resume positions ----
+  Duration positionFor(String uri) =>
+      Duration(milliseconds: _prefs.getInt('pos:$uri') ?? 0);
+
+  void savePosition(String uri, Duration pos) {
+    if (pos <= Duration.zero) {
+      _prefs.remove('pos:$uri');
+    } else {
+      _prefs.setInt('pos:$uri', pos.inMilliseconds);
+    }
+  }
+
+  // ---- helpers ----
+  void _setDouble(String k, double v) {
+    _prefs.setDouble(k, v);
+    notifyListeners();
+  }
+
+  void _setInt(String k, int v) {
+    _prefs.setInt(k, v);
+    notifyListeners();
+  }
+
+  void _setBool(String k, bool v) {
+    _prefs.setBool(k, v);
+    notifyListeners();
+  }
+
+  void _setString(String k, String v) {
+    _prefs.setString(k, v);
+    notifyListeners();
+  }
+}
