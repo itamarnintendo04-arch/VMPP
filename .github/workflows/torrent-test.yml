@@ -20,4 +20,9 @@ jobs:
           echo "Using $name"
           curl -fsSL -o "$RUNNER_TEMP/test.torrent" "$base$name"
           echo "TEST_TORRENT=$RUNNER_TEMP/test.torrent" >> "$GITHUB_ENV"
+      - name: Control - known-good client (aria2) on the same machine
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y aria2 >/dev/null
+          timeout 120 aria2c --seed-time=0 --summary-interval=15 -d "$RUNNER_TEMP/aria" "$TEST_TORRENT" 2>&1 | grep -E "DL:|CN:|ERROR|Download" | head -20 || true
       - run: flutter test test/torrent_download_test.dart --reporter expanded
