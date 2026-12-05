@@ -7,6 +7,7 @@
 | Android (טלפון, טאבלט) | `VMPP-android.apk` |
 | **VMPP TV** (Android TV, Google TV, TV Box) | `VMPP-TV-android.apk` |
 | **VMPP Torrents** (Android) | `VMPP-Torrents-android.apk` |
+| **VMPP Torrents** (iPhone / iPad) | `VMPP-Torrents-ios-unsigned.ipa` (התקנה עם AltStore / Sideloadly) |
 | Windows | `VMPP-windows.zip` |
 | macOS | `VMPP-macos.zip` |
 | Linux | `VMPP-linux-x64.tar.gz` (דורש `sudo apt install libmpv2`) |
@@ -54,7 +55,7 @@
 - **📺 VMPP TV**: שולח את הסרט שהורד ישר לטלוויזיה, והטלפון משמש כשלט.
 - הקבצים נשמרים במכשיר עד שמוחקים אותם, ואפשר להשהות ולהמשיך הורדה.
 
-ההורדה ממשיכה כל עוד האפליקציה פתוחה.
+ההורדה ממשיכה כל עוד האפליקציה פתוחה. באייפון הקבצים שהורדו מופיעים באפליקציית **קבצים** ← VMPP Torrents.
 
 ## בנייה מקומית
 

@@ -127,9 +127,30 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-ios, path: VMPP-ios-unsigned.ipa }
 
+  ios-torrents:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: bash tool/setup_platforms.sh ios
+      - name: Make VMPP Torrents a separate app (own bundle id and name)
+        run: |
+          perl -pi -e 's/PRODUCT_BUNDLE_IDENTIFIER = com\.vmpp\.vmpp;/PRODUCT_BUNDLE_IDENTIFIER = com.vmpp.torrents;/g' ios/Runner.xcodeproj/project.pbxproj
+          perl -0pi -e 's#(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)#$1VMPP Torrents$2#' ios/Runner/Info.plist
+          grep -n "PRODUCT_BUNDLE_IDENTIFIER" ios/Runner.xcodeproj/project.pbxproj | head -3
+      - run: flutter build ios --release --no-codesign -t lib/main_torrents.dart
+      - name: Package unsigned IPA
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr VMPP-Torrents-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: VMPP-Torrents-ios, path: VMPP-Torrents-ios-unsigned.ipa }
+
   release:
     if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_version != ''
-    needs: [android, android-tv, android-torrents, windows, linux, macos, ios]
+    needs: [android, android-tv, android-torrents, windows, linux, macos, ios, ios-torrents]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -148,6 +169,7 @@ jobs:
             | Android (טלפון / טאבלט) | `VMPP-android.apk` |
             | טלוויזיה (Android TV / Google TV / TV Box) | `VMPP-TV-android.apk` |
             | VMPP Torrents (Android) | `VMPP-Torrents-android.apk` |
+            | VMPP Torrents (iPhone / iPad) | `VMPP-Torrents-ios-unsigned.ipa` |
             | Windows | `VMPP-windows.zip` |
             | macOS | `VMPP-macos.zip` |
             | Linux | `VMPP-linux-x64.tar.gz` (צריך `sudo apt install libmpv2`) |
