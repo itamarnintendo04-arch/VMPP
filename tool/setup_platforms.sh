@@ -43,7 +43,11 @@ PROPS
   cat > "$HOME/.gradle/init.d/vmpp-mirror.gradle" <<'GRADLE'
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
 beforeSettings { settings ->
-  settings.pluginManagement.repositories { maven { url mirror } }
+  settings.pluginManagement.repositories {
+    maven { url mirror }
+    google()
+    gradlePluginPortal()
+  }
 }
 GRADLE
   perl -0pi -e 's/(allprojects\s*\{\s*repositories\s*\{)/$1\n        maven { url = uri("https:\/\/maven-central.storage-download.googleapis.com\/maven2\/") }/' android/build.gradle.kts
