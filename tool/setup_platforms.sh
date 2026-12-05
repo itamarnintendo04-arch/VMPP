@@ -45,11 +45,8 @@ def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
 beforeSettings { settings ->
   settings.pluginManagement.repositories { maven { url mirror } }
 }
-allprojects {
-  buildscript.repositories { maven { url mirror } }
-  repositories { maven { url mirror } }
-}
 GRADLE
+  perl -0pi -e 's/(allprojects\s*\{\s*repositories\s*\{)/$1\n        maven { url = uri("https:\/\/maven-central.storage-download.googleapis.com\/maven2\/") }/' android/build.gradle.kts
   KT_DIR=android/app/src/main/kotlin/com/vmpp/vmpp
   mkdir -p "$KT_DIR"
   cp platform_overrides/android/MainActivity.kt "$KT_DIR/MainActivity.kt"
