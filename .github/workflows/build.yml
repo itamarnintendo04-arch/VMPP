@@ -16,7 +16,51 @@ permissions:
   contents: write
 
 jobs:
+  # One shared release; every device uploads its file there as soon as it is built.
+  prepare-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+      - name: Create / update the shared release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
+        shell: bash
+        run: |
+          # Remove the old per-device releases.
+          for t in vmpp-android vmpp-tv vmpp-torrents-android vmpp-windows vmpp-linux vmpp-macos vmpp-ios vmpp-torrents-ios; do
+            gh release delete "$t" --cleanup-tag -y 2>/dev/null || true
+          done
+          git tag -f vmpp-latest "$GITHUB_SHA"
+          git push -f origin refs/tags/vmpp-latest
+          {
+            echo "### VMPP – כל המכשירים"
+            echo "כל קובץ מתעדכן כאן ברגע שהבנייה של המכשיר שלו מסתיימת (בנייה #$RUN_NUMBER)."
+            echo
+            echo "| אפליקציה | מכשיר | קובץ |"
+            echo "|---|---|---|"
+            echo "| VMPP | אנדרואיד | VMPP-android.apk |"
+            echo "| VMPP | אייפון | VMPP-ios-unsigned.ipa |"
+            echo "| VMPP | Windows | VMPP-windows.zip |"
+            echo "| VMPP | Mac | VMPP-macos.zip |"
+            echo "| VMPP | Linux | VMPP-linux-x64.tar.gz |"
+            echo "| VMPP TV | Android TV / Google TV | VMPP-TV-android.apk |"
+            echo "| VMPP Torrents | אנדרואיד | VMPP-Torrents-android.apk |"
+            echo "| VMPP Torrents | אייפון | VMPP-Torrents-ios-unsigned.ipa |"
+            echo
+            echo "קבצי האייפון לא חתומים: חותמים עם Sideloadly / AltStore / אפליקציית חתימה."
+          } > notes.md
+          if gh release view vmpp-latest >/dev/null 2>&1; then
+            gh release edit vmpp-latest --title "VMPP – כל המכשירים" --notes-file notes.md --latest
+          else
+            gh release create vmpp-latest --title "VMPP – כל המכשירים" --notes-file notes.md --latest
+          fi
+
   android:
+    needs: prepare-release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,26 +82,15 @@ jobs:
       - run: mv build/app/outputs/flutter-apk/app-release.apk VMPP-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-android, path: VMPP-android.apk }
-      - name: Publish release (VMPP – Android)
+      - name: Upload to release (VMPP – Android)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-        run: |
-          git tag -f vmpp-android "$GITHUB_SHA"
-          git push -f origin "refs/tags/vmpp-android"
-        shell: bash
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vmpp-android
-          name: "VMPP – Android"
+          tag_name: vmpp-latest
           files: VMPP-android.apk
-          make_latest: false
-          body: |
-            ### VMPP – Android
-            טלפון / טאבלט אנדרואיד: מורידים את ה־APK ומתקינים (צריך לאשר התקנה ממקורות לא ידועים).
-
-            עודכן אוטומטית מהבנייה #${{ github.run_number }} (commit ${{ github.sha }}).
 
   android-tv:
+    needs: prepare-release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,26 +116,15 @@ jobs:
       - run: mv build/app/outputs/flutter-apk/app-release.apk VMPP-TV-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-TV-android, path: VMPP-TV-android.apk }
-      - name: Publish release (VMPP TV – טלוויזיה)
+      - name: Upload to release (VMPP TV – טלוויזיה)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-        run: |
-          git tag -f vmpp-tv "$GITHUB_SHA"
-          git push -f origin "refs/tags/vmpp-tv"
-        shell: bash
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vmpp-tv
-          name: "VMPP TV – טלוויזיה"
+          tag_name: vmpp-latest
           files: VMPP-TV-android.apk
-          make_latest: false
-          body: |
-            ### VMPP TV – טלוויזיה
-            Android TV / Google TV / TV Box: מתקינים בטלוויזיה (למשל עם Downloader או מכונן USB), פותחים, ומשדרים מהטלפון דרך שיקוף ← VMPP TV.
-
-            עודכן אוטומטית מהבנייה #${{ github.run_number }} (commit ${{ github.sha }}).
 
   android-torrents:
+    needs: prepare-release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -128,26 +150,15 @@ jobs:
       - run: mv build/app/outputs/flutter-apk/app-release.apk VMPP-Torrents-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-Torrents-android, path: VMPP-Torrents-android.apk }
-      - name: Publish release (VMPP Torrents – Android)
+      - name: Upload to release (VMPP Torrents – Android)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-        run: |
-          git tag -f vmpp-torrents-android "$GITHUB_SHA"
-          git push -f origin "refs/tags/vmpp-torrents-android"
-        shell: bash
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vmpp-torrents-android
-          name: "VMPP Torrents – Android"
+          tag_name: vmpp-latest
           files: VMPP-Torrents-android.apk
-          make_latest: false
-          body: |
-            ### VMPP Torrents – Android
-            מנהל טורנטים: מוסיפים מגנט או קובץ ‎.torrent, ובסיום ההורדה צופים או שולחים ל־VMPP TV.
-
-            עודכן אוטומטית מהבנייה #${{ github.run_number }} (commit ${{ github.sha }}).
 
   windows:
+    needs: prepare-release
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -160,26 +171,15 @@ jobs:
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-windows, path: VMPP-windows.zip }
-      - name: Publish release (VMPP – Windows)
+      - name: Upload to release (VMPP – Windows)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-        run: |
-          git tag -f vmpp-windows "$GITHUB_SHA"
-          git push -f origin "refs/tags/vmpp-windows"
-        shell: bash
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vmpp-windows
-          name: "VMPP – Windows"
+          tag_name: vmpp-latest
           files: VMPP-windows.zip
-          make_latest: false
-          body: |
-            ### VMPP – Windows
-            מחלצים את ה־ZIP ומפעילים את vmpp.exe.
-
-            עודכן אוטומטית מהבנייה #${{ github.run_number }} (commit ${{ github.sha }}).
 
   linux:
+    needs: prepare-release
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -193,26 +193,15 @@ jobs:
       - run: tar -czf VMPP-linux-x64.tar.gz -C build/linux/x64/release/bundle .
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-linux, path: VMPP-linux-x64.tar.gz }
-      - name: Publish release (VMPP – Linux)
+      - name: Upload to release (VMPP – Linux)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-        run: |
-          git tag -f vmpp-linux "$GITHUB_SHA"
-          git push -f origin "refs/tags/vmpp-linux"
-        shell: bash
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vmpp-linux
-          name: "VMPP – Linux"
+          tag_name: vmpp-latest
           files: VMPP-linux-x64.tar.gz
-          make_latest: false
-          body: |
-            ### VMPP – Linux
-            מחלצים ומפעילים את ./vmpp (צריך: sudo apt install libmpv2).
-
-            עודכן אוטומטית מהבנייה #${{ github.run_number }} (commit ${{ github.sha }}).
 
   macos:
+    needs: prepare-release
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -223,26 +212,15 @@ jobs:
       - run: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/VMPP.app VMPP-macos.zip
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-macos, path: VMPP-macos.zip }
-      - name: Publish release (VMPP – macOS)
+      - name: Upload to release (VMPP – macOS)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-        run: |
-          git tag -f vmpp-macos "$GITHUB_SHA"
-          git push -f origin "refs/tags/vmpp-macos"
-        shell: bash
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vmpp-macos
-          name: "VMPP – macOS"
+          tag_name: vmpp-latest
           files: VMPP-macos.zip
-          make_latest: false
-          body: |
-            ### VMPP – macOS
-            מחלצים ופותחים את VMPP.app (בפעם הראשונה: קליק ימני ← פתח).
-
-            עודכן אוטומטית מהבנייה #${{ github.run_number }} (commit ${{ github.sha }}).
 
   ios:
+    needs: prepare-release
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -278,26 +256,15 @@ jobs:
           zip -qry VMPP-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-ios, path: VMPP-ios-unsigned.ipa }
-      - name: Publish release (VMPP – iPhone / iPad)
+      - name: Upload to release (VMPP – iPhone / iPad)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-        run: |
-          git tag -f vmpp-ios "$GITHUB_SHA"
-          git push -f origin "refs/tags/vmpp-ios"
-        shell: bash
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vmpp-ios
-          name: "VMPP – iPhone / iPad"
+          tag_name: vmpp-latest
           files: VMPP-ios-unsigned.ipa
-          make_latest: false
-          body: |
-            ### VMPP – iPhone / iPad
-            IPA לא חתום: מתקינים עם AltStore / Sideloadly / Feather.
-
-            עודכן אוטומטית מהבנייה #${{ github.run_number }} (commit ${{ github.sha }}).
 
   ios-torrents:
+    needs: prepare-release
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -339,24 +306,12 @@ jobs:
           zip -qry VMPP-Torrents-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-Torrents-ios, path: VMPP-Torrents-ios-unsigned.ipa }
-      - name: Publish release (VMPP Torrents – iPhone / iPad)
+      - name: Upload to release (VMPP Torrents – iPhone / iPad)
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
-        run: |
-          git tag -f vmpp-torrents-ios "$GITHUB_SHA"
-          git push -f origin "refs/tags/vmpp-torrents-ios"
-        shell: bash
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vmpp-torrents-ios
-          name: "VMPP Torrents – iPhone / iPad"
+          tag_name: vmpp-latest
           files: VMPP-Torrents-ios-unsigned.ipa
-          make_latest: false
-          body: |
-            ### VMPP Torrents – iPhone / iPad
-            IPA לא חתום: מתקינים עם AltStore / Sideloadly / Feather.
-
-            עודכן אוטומטית מהבנייה #${{ github.run_number }} (commit ${{ github.sha }}).
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_version != ''
