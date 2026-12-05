@@ -1,8 +1,8 @@
 name: Torrent download test
 
+# Manual only: GitHub-hosted runners block BitTorrent peer connections
+# (even aria2 connects to 0 peers there), so run it on a self-hosted runner.
 on:
-  push:
-    paths: ['lib/torrents/**', 'test/torrent_download_test.dart', '.github/workflows/torrent-test.yml', 'pubspec.yaml']
   workflow_dispatch:
 
 jobs:

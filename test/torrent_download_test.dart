@@ -34,7 +34,7 @@ Future<void> _downloadSome(String source, String label) async {
 }
 
 void main() {
-  Logger.root.level = Level.INFO;
+  Logger.root.level = Level.WARNING;
   // ignore: avoid_print
   Logger.root.onRecord.listen((r) => print('LOG ${r.loggerName} ${r.level.name}: ${r.message} ${r.error ?? ''}'));
   final torrent = Platform.environment['TEST_TORRENT'];
