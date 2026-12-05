@@ -37,6 +37,20 @@ systemProp.org.gradle.internal.repository.initial.backoff=2000
 systemProp.org.gradle.internal.http.connectionTimeout=120000
 systemProp.org.gradle.internal.http.socketTimeout=120000
 PROPS
+  # Resolve Maven Central artifacts through Google's mirror first (Maven Central
+  # rate-limits shared CI machines with 429 Too Many Requests).
+  mkdir -p "$HOME/.gradle/init.d"
+  cat > "$HOME/.gradle/init.d/vmpp-mirror.gradle" <<'GRADLE'
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+beforeSettings { settings ->
+  settings.pluginManagement.repositories { maven { url mirror } }
+  settings.dependencyResolutionManagement.repositories { maven { url mirror } }
+}
+allprojects {
+  buildscript.repositories { maven { url mirror } }
+  repositories { maven { url mirror } }
+}
+GRADLE
   KT_DIR=android/app/src/main/kotlin/com/vmpp/vmpp
   mkdir -p "$KT_DIR"
   cp platform_overrides/android/MainActivity.kt "$KT_DIR/MainActivity.kt"
