@@ -51,6 +51,13 @@ beforeSettings { settings ->
 }
 GRADLE
   perl -0pi -e 's/(allprojects\s*\{\s*repositories\s*\{)/$1\n        maven { url = uri("https:\/\/maven-central.storage-download.googleapis.com\/maven2\/") }/' android/build.gradle.kts
+  # Flutter's own Gradle plugin build also downloads from Maven Central.
+  FLUTTER_GRADLE="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")/packages/flutter_tools/gradle"
+  for f in "$FLUTTER_GRADLE"/*.gradle.kts; do
+    [ -f "$f" ] || continue
+    grep -q 'storage-download.googleapis.com' "$f" && continue
+    perl -pi -e 's/^(\s*)mavenCentral\(\)/$1maven { url = uri("https:\/\/maven-central.storage-download.googleapis.com\/maven2\/") }\n$1mavenCentral()/' "$f"
+  done
   KT_DIR=android/app/src/main/kotlin/com/vmpp/vmpp
   mkdir -p "$KT_DIR"
   cp platform_overrides/android/MainActivity.kt "$KT_DIR/MainActivity.kt"
