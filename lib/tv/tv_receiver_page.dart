@@ -38,6 +38,10 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
   String _title = '';
   bool _active = false;
   bool _overlay = false;
+  double _subDelay = 0;
+
+  /// Subtitle style sent by the phone (null = use this device's settings).
+  Map<String, dynamic>? _phoneStyle;
   Timer? _overlayTimer;
 
   @override
@@ -116,6 +120,16 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
           await _play(body);
         case '/control':
           await _control(body);
+        case '/tracks':
+          out = {
+            'subtitles': [
+              for (final t in player.state.tracks.subtitle)
+                if (t.id != 'auto' && t.id != 'no')
+                  {'id': t.id, 'title': t.title, 'language': t.language},
+            ],
+            'current': player.state.track.subtitle.id,
+            'delay': _subDelay,
+          };
         case '/status':
           out = {
             'active': _active,
@@ -147,24 +161,68 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
   Future<void> _play(Map<String, dynamic> body) async {
     final url = body['url'] as String?;
     if (url == null || url.isEmpty) throw ArgumentError('url is required');
+    final style = body['subtitleStyle'];
     setState(() {
       _title = body['title'] as String? ?? displayName(url);
       _active = true;
+      _phoneStyle = style is Map<String, dynamic> ? style : null;
     });
     _focus.requestFocus();
+    _subDelay = (body['subtitleDelay'] as num?)?.toDouble() ?? 0;
+    await _prop('sub-delay', _subDelay.toString());
     await player.open(Media(url), play: true);
-    final sub = body['subtitle'] as String?;
     final pos = Duration(milliseconds: (body['position'] as num?)?.toInt() ?? 0);
-    if (sub != null || pos > Duration.zero) {
-      unawaited(() async {
-        await _waitForDuration();
-        if (sub != null) {
-          await player.setSubtitleTrack(SubtitleTrack.uri(sub, title: displayName(sub)));
-        }
-        if (pos > Duration.zero) await player.seek(pos);
-      }());
-    }
+    unawaited(() async {
+      await _waitForDuration();
+      await _applyPhoneSubtitle(body);
+      if (pos > Duration.zero) await player.seek(pos);
+    }());
     _poke();
+  }
+
+  /// Selects the same subtitles that were chosen on the phone.
+  Future<void> _applyPhoneSubtitle(Map<String, dynamic> body) async {
+    final url = body['subtitle'] as String?;
+    if (url != null) {
+      await player.setSubtitleTrack(SubtitleTrack.uri(url, title: displayName(url)));
+      return;
+    }
+    if (body['subtitleOff'] == true) {
+      await player.setSubtitleTrack(SubtitleTrack.no());
+      return;
+    }
+    final id = body['subtitleId'] as String?;
+    if (id == null) return; // phone was on "auto" → same automatic choice here
+    await _selectSubtitle(id,
+        title: body['subtitleTitle'] as String?, language: body['subtitleLanguage'] as String?);
+  }
+
+  Future<void> _selectSubtitle(String id, {String? title, String? language}) async {
+    if (id == 'no') {
+      await player.setSubtitleTrack(SubtitleTrack.no());
+      return;
+    }
+    // Track list can arrive a moment after the file opens.
+    for (var i = 0; i < 25; i++) {
+      final list = player.state.tracks.subtitle;
+      SubtitleTrack? match;
+      for (final t in list) {
+        if (t.id == id && (title == null || t.title == title) &&
+            (language == null || t.language == language)) {
+          match = t;
+        }
+      }
+      match ??= list.where((t) => t.id == id).firstOrNull;
+      match ??= list
+          .where((t) => t.id != 'auto' && t.id != 'no' && title != null && t.title == title &&
+              t.language == language)
+          .firstOrNull;
+      if (match != null) {
+        await player.setSubtitleTrack(match);
+        return;
+      }
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
   }
 
   Future<void> _control(Map<String, dynamic> body) async {
@@ -180,6 +238,11 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
         if (ms != null) await player.seek(Duration(milliseconds: ms));
       case 'seekBy':
         if (ms != null) await _seekBy(Duration(milliseconds: ms));
+      case 'subtitle':
+        await _selectSubtitle(body['id'] as String? ?? 'no');
+      case 'subDelay':
+        _subDelay = (body['delay'] as num?)?.toDouble() ?? 0;
+        await _prop('sub-delay', _subDelay.toString());
       case 'stop':
         await _stop();
         return;
@@ -261,9 +324,10 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
                       controller: controller,
                       controls: NoVideoControls,
                       subtitleViewConfiguration: SubtitleViewConfiguration(
-                        style: s.subtitleTextStyle(),
+                        style: _subtitleStyle(s),
                         textAlign: TextAlign.center,
-                        padding: EdgeInsets.fromLTRB(16, 16, 16, s.subBottom),
+                        padding: EdgeInsets.fromLTRB(16, 16, 16,
+                            (_phoneStyle?['bottom'] as num?)?.toDouble() ?? s.subBottom),
                       ),
                     ),
                   ),
@@ -272,6 +336,17 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
               : _idle(context),
         ),
       ),
+    );
+  }
+
+  TextStyle _subtitleStyle(AppSettings s) {
+    final p = _phoneStyle;
+    if (p == null) return s.subtitleTextStyle();
+    return AppSettings.buildSubtitleStyle(
+      fontSize: (p['fontSize'] as num?)?.toDouble() ?? s.subFontSize,
+      color: (p['color'] as num?)?.toInt() ?? s.subColor,
+      bgOpacity: (p['bgOpacity'] as num?)?.toDouble() ?? s.subBgOpacity,
+      bold: p['bold'] as bool? ?? s.subBold,
     );
   }
 

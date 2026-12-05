@@ -141,11 +141,73 @@ class _TvRemoteDialogState extends State<TvRemoteDialog> {
     } catch (_) {}
   }
 
-  Future<void> _send(String action, {Duration? position}) async {
+  Future<void> _send(String action, {Duration? position, Map<String, dynamic>? extra}) async {
     try {
-      await widget.client.control(action, position: position);
+      await widget.client.control(action, position: position, extra: extra);
     } catch (_) {}
     _refresh();
+  }
+
+  /// Choose subtitles / sync on the TV while it plays.
+  Future<void> _showSubtitles() async {
+    TvTracks tracks;
+    try {
+      tracks = await widget.client.tracks();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    var current = tracks.current;
+    var delay = tracks.delay;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        Future<void> select(String id) async {
+          await _send('subtitle', extra: {'id': id});
+          setSheet(() => current = id);
+        }
+
+        Future<void> setDelay(double v) async {
+          delay = double.parse(v.toStringAsFixed(1));
+          await _send('subDelay', extra: {'delay': delay});
+          setSheet(() {});
+        }
+
+        return SafeArea(
+          child: ListView(shrinkWrap: true, children: [
+            ListTile(
+              leading: Icon(current == 'no' ? Icons.radio_button_checked : Icons.radio_button_off),
+              title: Text(ctx.tr('off')),
+              onTap: () => select('no'),
+            ),
+            for (final t in tracks.subtitles)
+              ListTile(
+                leading:
+                    Icon(current == t.id ? Icons.radio_button_checked : Icons.radio_button_off),
+                title: Text([t.title, t.language]
+                        .whereType<String>()
+                        .where((e) => e.isNotEmpty)
+                        .join(' • ')
+                        .ifEmpty('${ctx.tr('track')} ${t.id}')),
+                onTap: () => select(t.id),
+              ),
+            const Divider(),
+            ListTile(
+              title: Text(ctx.tr('sub_delay')),
+              subtitle: Text('${delay >= 0 ? '+' : ''}${delay.toStringAsFixed(1)} s',
+                  textDirection: TextDirection.ltr),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(icon: const Icon(Icons.remove), onPressed: () => setDelay(delay - 0.1)),
+                IconButton(icon: const Icon(Icons.restart_alt), onPressed: () => setDelay(0)),
+                IconButton(icon: const Icon(Icons.add), onPressed: () => setDelay(delay + 0.1)),
+              ]),
+            ),
+          ]),
+        );
+      }),
+    );
   }
 
   @override
@@ -191,6 +253,13 @@ class _TvRemoteDialogState extends State<TvRemoteDialog> {
               icon: const Icon(Icons.forward_10),
               onPressed: () => _send('seekBy', position: const Duration(seconds: 10)),
             ),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: context.tr('subtitles'),
+              iconSize: 32,
+              icon: const Icon(Icons.subtitles),
+              onPressed: _showSubtitles,
+            ),
           ]),
         ),
       ]),
@@ -207,4 +276,8 @@ class _TvRemoteDialogState extends State<TvRemoteDialog> {
       ],
     );
   }
+}
+
+extension on String {
+  String ifEmpty(String fallback) => isEmpty ? fallback : this;
 }

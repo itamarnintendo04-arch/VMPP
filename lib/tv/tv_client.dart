@@ -36,6 +36,29 @@ class TvStatus {
   final String title;
 }
 
+class TvSubtitle {
+  TvSubtitle(Map<String, dynamic> j)
+      : id = j['id'] as String? ?? '',
+        title = j['title'] as String?,
+        language = j['language'] as String?;
+  final String id;
+  final String? title;
+  final String? language;
+}
+
+class TvTracks {
+  TvTracks(Map<String, dynamic> j)
+      : subtitles = ((j['subtitles'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TvSubtitle.new)
+            .toList(),
+        current = j['current'] as String? ?? 'no',
+        delay = (j['delay'] as num?)?.toDouble() ?? 0;
+  final List<TvSubtitle> subtitles;
+  final String current;
+  final double delay;
+}
+
 /// Phone side: finds VMPP TV receivers and remote-controls them.
 class TvClient {
   TvClient(this.device);
@@ -82,24 +105,43 @@ class TvClient {
     }
   }
 
+  /// Starts playback on the TV. The subtitle choice made on the phone is
+  /// passed along: an external file ([subtitleUrl]), an embedded track
+  /// ([subtitleId] + title/language to match it), or [subtitleOff].
   Future<void> play({
     required String url,
     required String title,
     Duration position = Duration.zero,
     String? subtitleUrl,
+    String? subtitleId,
+    String? subtitleTitle,
+    String? subtitleLanguage,
+    bool subtitleOff = false,
+    double subtitleDelay = 0,
+    Map<String, dynamic>? subtitleStyle,
   }) =>
       _request('POST', device.uri('/play'), {
         'url': url,
         'title': title,
         'position': position.inMilliseconds,
         if (subtitleUrl != null) 'subtitle': subtitleUrl,
+        if (subtitleId != null) 'subtitleId': subtitleId,
+        if (subtitleTitle != null) 'subtitleTitle': subtitleTitle,
+        if (subtitleLanguage != null) 'subtitleLanguage': subtitleLanguage,
+        if (subtitleOff) 'subtitleOff': true,
+        'subtitleDelay': subtitleDelay,
+        if (subtitleStyle != null) 'subtitleStyle': subtitleStyle,
       });
 
-  Future<void> control(String action, {Duration? position}) =>
+  Future<void> control(String action, {Duration? position, Map<String, dynamic>? extra}) =>
       _request('POST', device.uri('/control'), {
         'action': action,
         if (position != null) 'position': position.inMilliseconds,
+        ...?extra,
       });
+
+  /// Subtitle tracks available on the TV for the current video.
+  Future<TvTracks> tracks() async => TvTracks(await _request('GET', device.uri('/tracks')));
 
   Future<TvStatus> status() async => TvStatus(await _request('GET', device.uri('/status')));
 

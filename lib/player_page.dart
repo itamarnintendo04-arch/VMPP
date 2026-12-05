@@ -37,6 +37,7 @@ class _PlayerPageState extends State<PlayerPage> {
   final _caster = DlnaCaster();
   final _media = MediaServer();
   String? _externalSub;
+  bool _externalSelected = false;
   Timer? _saveTimer;
   Timer? _sleepTimer;
   String? _current;
@@ -78,6 +79,7 @@ class _PlayerPageState extends State<PlayerPage> {
       _current = uri;
       _subDelay = 0;
       _externalSub = null;
+      _externalSelected = false;
       s.addRecent(uri);
       _resume(uri);
       if (mounted) setState(() {});
@@ -188,6 +190,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final path = r?.files.single.path;
     if (path == null) return;
     _externalSub = path;
+    _externalSelected = true;
     await player.setSubtitleTrack(SubtitleTrack.uri(path, title: displayName(path)));
   }
 
@@ -214,6 +217,7 @@ class _PlayerPageState extends State<PlayerPage> {
               leading: Icon(current == 'no' ? Icons.radio_button_checked : Icons.radio_button_off),
               title: Text(ctx.tr('off')),
               onTap: () async {
+                _externalSelected = false;
                 await player.setSubtitleTrack(SubtitleTrack.no());
                 setSheet(() {});
               },
@@ -226,6 +230,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     current == t.id ? Icons.radio_button_checked : Icons.radio_button_off),
                 title: Text(_trackLabel(t.id, t.title, t.language)),
                 onTap: () async {
+                  _externalSelected = false;
                   await player.setSubtitleTrack(t);
                   setSheet(() {});
                 },
@@ -470,13 +475,23 @@ class _PlayerPageState extends State<PlayerPage> {
     final client = TvClient(device);
     try {
       final url = isNetwork(src) ? src : await _media.urlFor(src);
-      final sub = _externalSub == null ? null : await _media.urlFor(_externalSub!);
+      // Send exactly the subtitles chosen on the phone.
+      final cur = player.state.track.subtitle;
+      final useExternal = _externalSelected && _externalSub != null;
+      final sub = useExternal ? await _media.urlFor(_externalSub!) : null;
+      final embedded = !useExternal && _realTrack(cur.id);
       await player.pause();
       await client.play(
         url: url,
         title: displayName(src),
         position: player.state.position,
         subtitleUrl: sub,
+        subtitleId: embedded ? cur.id : null,
+        subtitleTitle: embedded ? cur.title : null,
+        subtitleLanguage: embedded ? cur.language : null,
+        subtitleOff: !useExternal && cur.id == 'no',
+        subtitleDelay: _subDelay,
+        subtitleStyle: s.subtitleStyleJson(),
       );
     } catch (e) {
       if (mounted) {

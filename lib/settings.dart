@@ -29,13 +29,31 @@ class AppSettings extends ChangeNotifier {
   String get subEncoding => _prefs.getString('subEncoding') ?? 'auto';
   set subEncoding(String v) => _setString('subEncoding', v);
 
-  TextStyle subtitleTextStyle() => TextStyle(
-        fontSize: subFontSize,
-        color: Color(subColor),
-        fontWeight: subBold ? FontWeight.bold : FontWeight.normal,
+  TextStyle subtitleTextStyle() => buildSubtitleStyle(
+      fontSize: subFontSize, color: subColor, bgOpacity: subBgOpacity, bold: subBold);
+
+  /// Subtitle style as JSON, sent to VMPP TV so the TV looks like the phone.
+  Map<String, dynamic> subtitleStyleJson() => {
+        'fontSize': subFontSize,
+        'color': subColor,
+        'bgOpacity': subBgOpacity,
+        'bold': subBold,
+        'bottom': subBottom,
+      };
+
+  static TextStyle buildSubtitleStyle({
+    required double fontSize,
+    required int color,
+    required double bgOpacity,
+    required bool bold,
+  }) =>
+      TextStyle(
+        fontSize: fontSize,
+        color: Color(color),
+        fontWeight: bold ? FontWeight.bold : FontWeight.normal,
         height: 1.35,
         backgroundColor:
-            subBgOpacity <= 0 ? Colors.transparent : Colors.black.withValues(alpha: subBgOpacity),
+            bgOpacity <= 0 ? Colors.transparent : Colors.black.withValues(alpha: bgOpacity),
         // Black outline so subtitles stay readable without a background box.
         shadows: const [
           Shadow(blurRadius: 2, color: Colors.black, offset: Offset(1.5, 1.5)),
