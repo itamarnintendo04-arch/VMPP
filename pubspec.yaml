@@ -16,11 +16,12 @@ dependencies:
   media_kit_video: ^1.2.5
   media_kit_libs_video: ^1.0.5
   file_picker: ^10.3.0
-  # Torrent / magnet streaming (libtorrent 2.x engine).
-  libtorrent_flutter: ^2.0.0
+  # Torrent / magnet streaming (pure Dart BitTorrent engine, no native libs).
+  dtorrent_task_v2: ^0.6.0
+  b_encode_decode: ^1.0.5
   shared_preferences: ^2.3.3
   path: ^1.9.0
-  xml: ^6.5.0
+  xml: ^7.0.1
 
 dev_dependencies:
   flutter_test:

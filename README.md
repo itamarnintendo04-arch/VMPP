@@ -8,7 +8,7 @@
 | **VMPP TV** (Android TV, Google TV, TV Box) | `VMPP-TV-android.apk` |
 | Windows | `VMPP-windows.zip` |
 | macOS | `VMPP-macos.zip` |
-| Linux | `VMPP-linux-x64.tar.gz` (דורש `sudo apt install libmpv2 libtorrent-rasterbar2.0`) |
+| Linux | `VMPP-linux-x64.tar.gz` (דורש `sudo apt install libmpv2`) |
 | iPhone / iPad | `VMPP-ios-unsigned.ipa` (התקנה עם AltStore / Sideloadly) |
 
 הקבצים נבנים אוטומטית ב־GitHub Actions: **Actions → Build VMPP → Artifacts**.
@@ -23,7 +23,7 @@
 - בחירת רצועת שמע, סנכרון שמע, עוצמה עד 200%.
 - **העברה אחורה וקדימה**: כפתורי ⏪10 ו־10⏩, הקשה כפולה על צד המסך, גרירה, וחיצים במקלדת.
 - מהירות ניגון 0.25x–3x, זום ויחס תמונה, טיימר שינה, רשימת ניגון עם חזרה וערבוב.
-- **טורנט ומגנט**: מדביקים קישור מגנט או מעלים קובץ ‎.torrent, והסרט מתחיל לפני שההורדה מסתיימת (מנוע libtorrent). אפשר גם לשדר אותו ל־VMPP TV.
+- **טורנט ומגנט**: מדביקים קישור מגנט או מעלים קובץ ‎.torrent, והסרט מתחיל לפני שההורדה מסתיימת (מנוע BitTorrent מובנה). אפשר גם לשדר אותו ל־VMPP TV.
 - המשך צפייה מהמקום שבו עצרת, והיסטוריית קבצים אחרונים.
 - **שיקוף לטלוויזיה**:
   - **VMPP TV (מומלץ)**: מתקינים את VMPP TV בטלוויזיה. הטלפון מוצא אותה ברשת ושולח אליה את הסרט ישירות באיכות מלאה, עם **אותן כתוביות שנבחרו בטלפון**: מתוך הקובץ, מקובץ שיובא, או כבויות. גם הסנכרון והעיצוב עוברים, ואפשר להחליף כתוביות מהשלט בטלפון. הטלפון משמש כשלט (הפעלה/השהיה, ⏪10/10⏩, פס התקדמות, עצירה).
@@ -54,7 +54,7 @@ flutter run                              # או: flutter build apk / windows / m
 flutter build apk -t lib/main_tv.dart    # VMPP TV
 ```
 
-ב־Linux צריך קודם: `sudo apt install libmpv-dev mpv libasound2-dev libtorrent-rasterbar-dev libboost-dev libssl-dev libgtk-3-dev ninja-build clang cmake pkg-config`.
+ב־Linux צריך קודם: `sudo apt install libmpv-dev mpv libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config`.
 
 ## מבנה הקוד
 
