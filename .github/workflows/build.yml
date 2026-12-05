@@ -27,7 +27,14 @@ jobs:
       - run: bash tool/setup_platforms.sh android
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
-      - run: flutter build apk --release
+      - name: flutter build apk --release
+        run: |
+          # Retry: Maven Central sometimes answers 429 Too Many Requests.
+          n=0
+          until flutter build apk --release; do
+            n=$((n+1)); [ $n -ge 3 ] && exit 1
+            echo "Build failed (attempt $n), retrying in 90s..."; sleep 90
+          done
       - run: mv build/app/outputs/flutter-apk/app-release.apk VMPP-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-android, path: VMPP-android.apk }
@@ -65,7 +72,14 @@ jobs:
           perl -pi -e 's/applicationId\s*=?\s*"com\.vmpp\.vmpp"/applicationId = "com.vmpp.tv"/' android/app/build.gradle*
           perl -pi -e 's/android:label="VMPP"/android:label="VMPP TV"/' android/app/src/main/AndroidManifest.xml
           grep -n "applicationId" android/app/build.gradle*
-      - run: flutter build apk --release -t lib/main_tv.dart
+      - name: flutter build apk --release -t lib/main_tv.dart
+        run: |
+          # Retry: Maven Central sometimes answers 429 Too Many Requests.
+          n=0
+          until flutter build apk --release -t lib/main_tv.dart; do
+            n=$((n+1)); [ $n -ge 3 ] && exit 1
+            echo "Build failed (attempt $n), retrying in 90s..."; sleep 90
+          done
       - run: mv build/app/outputs/flutter-apk/app-release.apk VMPP-TV-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-TV-android, path: VMPP-TV-android.apk }
@@ -103,7 +117,14 @@ jobs:
           perl -pi -e 's/applicationId\s*=?\s*"com\.vmpp\.vmpp"/applicationId = "com.vmpp.torrents"/' android/app/build.gradle*
           perl -pi -e 's/android:label="VMPP"/android:label="VMPP Torrents"/' android/app/src/main/AndroidManifest.xml
           grep -n "applicationId" android/app/build.gradle*
-      - run: flutter build apk --release -t lib/main_torrents.dart
+      - name: flutter build apk --release -t lib/main_torrents.dart
+        run: |
+          # Retry: Maven Central sometimes answers 429 Too Many Requests.
+          n=0
+          until flutter build apk --release -t lib/main_torrents.dart; do
+            n=$((n+1)); [ $n -ge 3 ] && exit 1
+            echo "Build failed (attempt $n), retrying in 90s..."; sleep 90
+          done
       - run: mv build/app/outputs/flutter-apk/app-release.apk VMPP-Torrents-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-Torrents-android, path: VMPP-Torrents-android.apk }

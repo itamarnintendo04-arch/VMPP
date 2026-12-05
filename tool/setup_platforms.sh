@@ -30,6 +30,13 @@ if [ -d android ]; then
   grep -q LEANBACK_LAUNCHER "$M" || patch 's#(<category android:name="android.intent.category.LAUNCHER"\s*/>)#$1\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>#' "$M"
   # Android 7.0+ (API 24).
   perl -pi -e 's/minSdk\s*=\s*flutter\.minSdkVersion/minSdk = 24/; s/minSdkVersion\s+flutter\.minSdkVersion/minSdkVersion 24/' android/app/build.gradle*
+  # Retry dependency downloads (Maven Central can rate-limit CI machines).
+  grep -q 'repository.max.retries' android/gradle.properties || cat >> android/gradle.properties <<'PROPS'
+systemProp.org.gradle.internal.repository.max.retries=6
+systemProp.org.gradle.internal.repository.initial.backoff=2000
+systemProp.org.gradle.internal.http.connectionTimeout=120000
+systemProp.org.gradle.internal.http.socketTimeout=120000
+PROPS
   KT_DIR=android/app/src/main/kotlin/com/vmpp/vmpp
   mkdir -p "$KT_DIR"
   cp platform_overrides/android/MainActivity.kt "$KT_DIR/MainActivity.kt"
