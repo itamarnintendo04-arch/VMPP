@@ -28,6 +28,8 @@ if [ -d android ]; then
   grep -q usesCleartextTraffic "$M" || patch 's#<application#<application\n        android:usesCleartextTraffic="true"#' "$M"
   # Android TV launcher entry.
   grep -q LEANBACK_LAUNCHER "$M" || patch 's#(<category android:name="android.intent.category.LAUNCHER"\s*/>)#$1\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>#' "$M"
+  # libtorrent_flutter needs Android 7.0+ (API 24).
+  perl -pi -e 's/minSdk\s*=\s*flutter\.minSdkVersion/minSdk = 24/; s/minSdkVersion\s+flutter\.minSdkVersion/minSdkVersion 24/' android/app/build.gradle*
   KT_DIR=android/app/src/main/kotlin/com/vmpp/vmpp
   mkdir -p "$KT_DIR"
   cp platform_overrides/android/MainActivity.kt "$KT_DIR/MainActivity.kt"

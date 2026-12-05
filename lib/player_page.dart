@@ -20,11 +20,19 @@ class PlayerPage extends StatefulWidget {
     required this.settings,
     required this.sources,
     this.startIndex = 0,
+    this.titles = const {},
+    this.remember = true,
   });
 
   final AppSettings settings;
   final List<String> sources;
   final int startIndex;
+
+  /// Display names for sources whose URL is not readable (e.g. torrent streams).
+  final Map<String, String> titles;
+
+  /// Save to recents and remember the position (off for temporary streams).
+  final bool remember;
 
   @override
   State<PlayerPage> createState() => _PlayerPageState();
@@ -80,8 +88,10 @@ class _PlayerPageState extends State<PlayerPage> {
       _subDelay = 0;
       _externalSub = null;
       _externalSelected = false;
-      s.addRecent(uri);
-      _resume(uri);
+      if (widget.remember) {
+        s.addRecent(uri);
+        _resume(uri);
+      }
       if (mounted) setState(() {});
     }));
     _subs.add(player.stream.error.listen((e) {
@@ -90,7 +100,9 @@ class _PlayerPageState extends State<PlayerPage> {
           .showSnackBar(SnackBar(content: Text('${context.tr('error')}: $e')));
     }));
     _subs.add(player.stream.completed.listen((done) {
-      if (done && _current != null) s.savePosition(_current!, Duration.zero);
+      if (done && _current != null && widget.remember) {
+        s.savePosition(_current!, Duration.zero);
+      }
     }));
 
     await player.open(Playlist(
@@ -123,7 +135,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   void _saveProgress() {
     final uri = _current;
-    if (uri == null) return;
+    if (uri == null || !widget.remember) return;
     final pos = player.state.position;
     final dur = player.state.duration;
     if (dur <= Duration.zero || pos <= Duration.zero) return;
@@ -395,7 +407,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 itemBuilder: (_, i) => ListTile(
                   selected: i == pl.index,
                   leading: Icon(i == pl.index ? Icons.play_arrow : Icons.music_video),
-                  title: Text(displayName(pl.medias[i].uri)),
+                  title: Text(_titleOf(pl.medias[i].uri)),
                   onTap: () {
                     player.jump(i);
                     Navigator.pop(ctx);
@@ -465,6 +477,8 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
+  String _titleOf(String uri) => widget.titles[uri] ?? displayName(uri);
+
   Future<void> _castVmppTv() async {
     final device = await showDialog<TvDevice>(
       context: context,
@@ -474,7 +488,7 @@ class _PlayerPageState extends State<PlayerPage> {
     if (device == null || src == null || !mounted) return;
     final client = TvClient(device);
     try {
-      final url = isNetwork(src) ? src : await _media.urlFor(src);
+      final url = await _media.lanUrlFor(src);
       // Send exactly the subtitles chosen on the phone.
       final cur = player.state.track.subtitle;
       final useExternal = _externalSelected && _externalSub != null;
@@ -483,7 +497,7 @@ class _PlayerPageState extends State<PlayerPage> {
       await player.pause();
       await client.play(
         url: url,
-        title: displayName(src),
+        title: _titleOf(src),
         position: player.state.position,
         subtitleUrl: sub,
         subtitleId: embedded ? cur.id : null,
@@ -504,7 +518,7 @@ class _PlayerPageState extends State<PlayerPage> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => TvRemoteDialog(client: client, title: displayName(src)),
+      builder: (_) => TvRemoteDialog(client: client, title: _titleOf(src)),
     );
   }
 
@@ -532,7 +546,7 @@ class _PlayerPageState extends State<PlayerPage> {
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.tv, size: 40),
         title: Text('${ctx.tr('casting_to')} ${device.name}'),
-        content: Text(displayName(src)),
+        content: Text(_titleOf(src)),
         actions: [
           IconButton(
               tooltip: ctx.tr('play'),
@@ -624,7 +638,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _current == null ? 'VMPP' : displayName(_current!);
+    final title = _current == null ? 'VMPP' : _titleOf(_current!);
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(

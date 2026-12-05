@@ -120,7 +120,7 @@ class DlnaCaster {
   Future<void> cast(DlnaDevice target, String source,
       {Duration startAt = Duration.zero}) async {
     device = target;
-    final url = isNetwork(source) ? source : await _media.urlFor(source);
+    final url = await _media.lanUrlFor(source);
     final title = _esc(displayName(source));
     final mime = mimeFor(source);
     final cls = isAudioFile(source) ? 'object.item.audioItem.musicTrack' : 'object.item.videoItem';

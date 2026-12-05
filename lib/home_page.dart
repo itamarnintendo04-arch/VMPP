@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import 'l10n.dart';
@@ -9,6 +10,7 @@ import 'media_utils.dart';
 import 'player_page.dart';
 import 'settings.dart';
 import 'settings_page.dart';
+import 'torrent_page.dart';
 import 'tv/tv_receiver_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -18,6 +20,10 @@ class HomePage extends StatelessWidget {
   bool get _isDesktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
   void _play(BuildContext context, List<String> sources, [int index = 0]) {
+    if (sources.length == 1 && isTorrentSource(sources.first)) {
+      _openTorrent(context, sources.first);
+      return;
+    }
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => PlayerPage(settings: settings, sources: sources, startIndex: index),
     ));
@@ -28,6 +34,70 @@ class HomePage extends StatelessWidget {
     if (r == null) return;
     final paths = r.files.map((f) => f.path).whereType<String>().toList();
     if (paths.isNotEmpty && context.mounted) _play(context, paths);
+  }
+
+  void _openTorrent(BuildContext context, String source) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => TorrentPage(settings: settings, source: source),
+    ));
+  }
+
+  Future<void> _torrentDialog(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.bolt, size: 36),
+        title: Text(ctx.tr('torrent')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 4,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(
+              labelText: ctx.tr('magnet_label'),
+              hintText: 'magnet:?xt=urn:btih:...',
+              suffixIcon: IconButton(
+                tooltip: ctx.tr('paste'),
+                icon: const Icon(Icons.content_paste),
+                onPressed: () async {
+                  final data = await Clipboard.getData(Clipboard.kTextPlain);
+                  if (data?.text != null) ctrl.text = data!.text!.trim();
+                },
+              ),
+            ),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.upload_file),
+            label: Text(ctx.tr('torrent_file')),
+            onPressed: () async {
+              final r = await FilePicker.platform.pickFiles(type: FileType.any);
+              final path = r?.files.single.path;
+              if (path != null && ctx.mounted) Navigator.pop(ctx, path);
+            },
+          ),
+          const SizedBox(height: 12),
+          Text(ctx.tr('torrent_legal'),
+              style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(ctx.tr('play'))),
+        ],
+      ),
+    );
+    final src = result?.trim() ?? '';
+    if (src.isEmpty || !context.mounted) return;
+    if (!src.toLowerCase().startsWith('magnet:') && extOf(src) != 'torrent') {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.tr('torrent_invalid'))));
+      return;
+    }
+    _openTorrent(context, src);
   }
 
   Future<void> _pickFolder(BuildContext context) async {
@@ -117,6 +187,11 @@ class HomePage extends StatelessWidget {
                       onTap: () => _openUrl(context),
                     ),
                     _BigButton(
+                      icon: Icons.bolt,
+                      label: context.tr('torrent'),
+                      onTap: () => _torrentDialog(context),
+                    ),
+                    _BigButton(
                       icon: Icons.connected_tv,
                       label: context.tr('tv_mode'),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -157,8 +232,10 @@ class HomePage extends StatelessWidget {
                       leading: CircleAvatar(
                         backgroundColor: cs.primaryContainer,
                         child: Icon(
-                          isNetwork(uri)
-                              ? Icons.wifi
+                          isTorrentSource(uri)
+                              ? Icons.bolt
+                              : isNetwork(uri)
+                                  ? Icons.wifi
                               : isAudioFile(uri)
                                   ? Icons.music_note
                                   : Icons.movie,

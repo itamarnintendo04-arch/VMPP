@@ -7,6 +7,55 @@ import 'media_utils.dart';
 class MediaServer {
   HttpServer? _server;
   final _files = <String, String>{}; // token -> local path
+  final _proxies = <String, String>{}; // token -> upstream http URL on this device
+
+  /// URL a TV on the LAN can open for [source]: local files are served,
+  /// streams that only exist on this device (127.0.0.1, e.g. torrents) are
+  /// relayed, and other network URLs are returned unchanged.
+  Future<String> lanUrlFor(String source) async {
+    if (!isNetwork(source)) return urlFor(source);
+    final uri = Uri.tryParse(source);
+    final host = uri?.host ?? '';
+    if (host == '127.0.0.1' || host == 'localhost' || host == '::1') {
+      return proxyUrl(source);
+    }
+    return source;
+  }
+
+  Future<String> proxyUrl(String upstream) async {
+    _server ??= await _start();
+    final existing = _proxies.entries.where((e) => e.value == upstream).firstOrNull;
+    final token = existing?.key ?? 'p${_proxies.length}';
+    _proxies[token] = upstream;
+    final ip = await localIp();
+    final ext = extOf(upstream);
+    return 'http://$ip:${_server!.port}/f/$token${ext.isEmpty ? '' : '.$ext'}';
+  }
+
+  Future<void> _relay(HttpRequest req, String upstream) async {
+    final res = req.response;
+    final client = HttpClient();
+    try {
+      final up = await client.openUrl(req.method, Uri.parse(upstream));
+      final range = req.headers.value('range');
+      if (range != null) up.headers.set('Range', range);
+      final ur = await up.close();
+      res.statusCode = ur.statusCode;
+      for (final h in ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+        final v = ur.headers.value(h);
+        if (v != null) res.headers.set(h, v);
+      }
+      if (ur.contentLength >= 0) res.contentLength = ur.contentLength;
+      await res.addStream(ur);
+      await res.close();
+    } catch (_) {
+      try {
+        await res.close();
+      } catch (_) {}
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   /// Returns a LAN URL that serves [path].
   Future<String> urlFor(String path) async {
@@ -29,12 +78,18 @@ class MediaServer {
     await _server?.close(force: true);
     _server = null;
     _files.clear();
+    _proxies.clear();
   }
 
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
     final seg = req.uri.pathSegments;
     final token = seg.length == 2 && seg[0] == 'f' ? seg[1].split('.').first : null;
+    final upstream = token == null ? null : _proxies[token];
+    if (upstream != null) {
+      await _relay(req, upstream);
+      return;
+    }
     final path = token == null ? null : _files[token];
     if (path == null || !File(path).existsSync()) {
       res.statusCode = HttpStatus.notFound;
