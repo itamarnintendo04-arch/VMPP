@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import 'l10n.dart';
@@ -11,6 +10,7 @@ import 'player_page.dart';
 import 'settings.dart';
 import 'settings_page.dart';
 import 'torrent_page.dart';
+import 'torrents/torrent_widgets.dart';
 import 'tv/tv_receiver_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -43,61 +43,8 @@ class HomePage extends StatelessWidget {
   }
 
   Future<void> _torrentDialog(BuildContext context) async {
-    final ctrl = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.bolt, size: 36),
-        title: Text(ctx.tr('torrent')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: ctrl,
-            autofocus: true,
-            minLines: 1,
-            maxLines: 4,
-            textDirection: TextDirection.ltr,
-            decoration: InputDecoration(
-              labelText: ctx.tr('magnet_label'),
-              hintText: 'magnet:?xt=urn:btih:...',
-              suffixIcon: IconButton(
-                tooltip: ctx.tr('paste'),
-                icon: const Icon(Icons.content_paste),
-                onPressed: () async {
-                  final data = await Clipboard.getData(Clipboard.kTextPlain);
-                  if (data?.text != null) ctrl.text = data!.text!.trim();
-                },
-              ),
-            ),
-            onSubmitted: (v) => Navigator.pop(ctx, v),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.upload_file),
-            label: Text(ctx.tr('torrent_file')),
-            onPressed: () async {
-              final r = await FilePicker.platform.pickFiles(type: FileType.any);
-              final path = r?.files.single.path;
-              if (path != null && ctx.mounted) Navigator.pop(ctx, path);
-            },
-          ),
-          const SizedBox(height: 12),
-          Text(ctx.tr('torrent_legal'),
-              style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(ctx.tr('play'))),
-        ],
-      ),
-    );
-    final src = result?.trim() ?? '';
-    if (src.isEmpty || !context.mounted) return;
-    if (!src.toLowerCase().startsWith('magnet:') && extOf(src) != 'torrent') {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.tr('torrent_invalid'))));
-      return;
-    }
-    _openTorrent(context, src);
+    final src = await showTorrentInputDialog(context);
+    if (src != null && context.mounted) _openTorrent(context, src);
   }
 
   Future<void> _pickFolder(BuildContext context) async {

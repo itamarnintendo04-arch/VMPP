@@ -6,6 +6,7 @@
 |---|---|
 | Android (טלפון, טאבלט) | `VMPP-android.apk` |
 | **VMPP TV** (Android TV, Google TV, TV Box) | `VMPP-TV-android.apk` |
+| **VMPP Torrents** (Android) | `VMPP-Torrents-android.apk` |
 | Windows | `VMPP-windows.zip` |
 | macOS | `VMPP-macos.zip` |
 | Linux | `VMPP-linux-x64.tar.gz` (דורש `sudo apt install libmpv2`) |
@@ -44,6 +45,16 @@
 הטלפון והטלוויזיה צריכים להיות מחוברים לאותה רשת Wi‑Fi. הווידאו עובר ישירות מהטלפון לטלוויזיה, בלי שרת חיצוני ובלי אינטרנט.
 שלט הטלוויזיה: אישור = הפעלה/השהיה, ←/→ = 10 שניות אחורה/קדימה, חזור = עצירה.
 
+## VMPP Torrents
+
+אפליקציה נפרדת לניהול טורנטים, שמחוברת ל־VMPP TV:
+- מוסיפים קישור מגנט או קובץ ‎.torrent. אפשר להוריד כמה טורנטים במקביל, והרשימה נשמרת גם אחרי סגירת האפליקציה.
+- **▶ צפה**: הסרט מתחיל בזמן ההורדה, בנגן של VMPP עם כל הפיצ'רים (כתוביות, רצועות שמע ועוד).
+- **📺 VMPP TV**: שולח את הסרט ישר לטלוויזיה בזמן שההורדה ממשיכה בטלפון. הטלפון משמש כשלט.
+- הקבצים נשמרים במכשיר עד שמוחקים אותם, אפשר להשהות ולהמשיך הורדה, ואחרי שההורדה מסתיימת הסרט מתנגן ישירות מהקובץ.
+
+ההורדה ממשיכה כל עוד האפליקציה פתוחה.
+
 ## בנייה מקומית
 
 ```bash
@@ -52,6 +63,7 @@ bash tool/setup_platforms.sh            # יוצר את תיקיות android/ios
 flutter pub get
 flutter run                              # או: flutter build apk / windows / macos / linux / ios
 flutter build apk -t lib/main_tv.dart    # VMPP TV
+flutter build apk -t lib/main_torrents.dart  # VMPP Torrents
 ```
 
 ב־Linux צריך קודם: `sudo apt install libmpv-dev mpv libasound2-dev libgtk-3-dev ninja-build clang cmake pkg-config`.
@@ -66,6 +78,8 @@ lib/
   cast.dart           – שידור DLNA לטלוויזיה וקיצורי מערכת (Cast / Bluetooth)
   media_server.dart   – שרת קבצים קטן ברשת המקומית שמזרים את הסרט לטלוויזיה
   main_tv.dart        – נקודת הכניסה של אפליקציית VMPP TV
+  main_torrents.dart  – נקודת הכניסה של VMPP Torrents
+  torrents/           – מנוע הטורנטים, מנהל ההורדות והמסכים של VMPP Torrents
   tv/                 – VMPP TV: המקלט בטלוויזיה, חיפוש ברשת והשלט בטלפון
   settings.dart       – הגדרות שנשמרות במכשיר
   settings_page.dart  – מסך ההגדרות ועורך עיצוב הכתוביות

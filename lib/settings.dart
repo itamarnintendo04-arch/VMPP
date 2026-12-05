@@ -90,6 +90,13 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- VMPP Torrents ----
+  List<String> get torrentSources => _prefs.getStringList('torrentSources') ?? const [];
+  set torrentSources(List<String> v) {
+    _prefs.setStringList('torrentSources', v);
+    notifyListeners();
+  }
+
   // ---- Resume positions ----
   Duration positionFor(String uri) =>
       Duration(milliseconds: _prefs.getInt('pos:$uri') ?? 0);

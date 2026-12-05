@@ -51,6 +51,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-TV-android, path: VMPP-TV-android.apk }
 
+  android-torrents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: bash tool/setup_platforms.sh android
+      - name: Make VMPP Torrents a separate app (own id and name)
+        run: |
+          perl -pi -e 's/applicationId\s*=?\s*"com\.vmpp\.vmpp"/applicationId = "com.vmpp.torrents"/' android/app/build.gradle*
+          perl -pi -e 's/android:label="VMPP"/android:label="VMPP Torrents"/' android/app/src/main/AndroidManifest.xml
+          grep -n "applicationId" android/app/build.gradle*
+      - run: flutter build apk --release -t lib/main_torrents.dart
+      - run: mv build/app/outputs/flutter-apk/app-release.apk VMPP-Torrents-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: VMPP-Torrents-android, path: VMPP-Torrents-android.apk }
+
   windows:
     runs-on: windows-2022
     steps:
@@ -110,7 +129,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_version != ''
-    needs: [android, android-tv, windows, linux, macos, ios]
+    needs: [android, android-tv, android-torrents, windows, linux, macos, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -128,6 +147,7 @@ jobs:
             |---|---|
             | Android (טלפון / טאבלט) | `VMPP-android.apk` |
             | טלוויזיה (Android TV / Google TV / TV Box) | `VMPP-TV-android.apk` |
+            | VMPP Torrents (Android) | `VMPP-Torrents-android.apk` |
             | Windows | `VMPP-windows.zip` |
             | macOS | `VMPP-macos.zip` |
             | Linux | `VMPP-linux-x64.tar.gz` (צריך `sudo apt install libmpv2`) |

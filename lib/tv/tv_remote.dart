@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
+import '../media_server.dart';
 import '../media_utils.dart';
 import 'tv_client.dart';
 
@@ -280,4 +281,37 @@ class _TvRemoteDialogState extends State<TvRemoteDialog> {
 
 extension on String {
   String ifEmpty(String fallback) => isEmpty ? fallback : this;
+}
+
+/// Picks a VMPP TV, sends [source] to it (local files and on-device streams
+/// are served by [media]) and shows the phone remote.
+Future<void> castToVmppTv(
+  BuildContext context, {
+  required String source,
+  required String title,
+  required MediaServer media,
+  Duration position = Duration.zero,
+}) async {
+  final device = await showDialog<TvDevice>(
+    context: context,
+    builder: (_) => const TvPickerDialog(),
+  );
+  if (device == null || !context.mounted) return;
+  final client = TvClient(device);
+  try {
+    final url = await media.lanUrlFor(source);
+    await client.play(url: url, title: title, position: position);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('${context.tr('cast_failed')}: $e')));
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => TvRemoteDialog(client: client, title: title),
+  );
 }
