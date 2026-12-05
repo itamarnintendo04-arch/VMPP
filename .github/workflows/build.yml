@@ -119,11 +119,27 @@ jobs:
         with: { channel: stable, cache: true }
       - run: bash tool/setup_platforms.sh ios
       - run: flutter build ios --release --no-codesign
+      - name: Inspect app bundle
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          echo "== Info.plist lint"; plutil -lint "$APP/Info.plist"
+          plutil -p "$APP/Info.plist"
+          echo "== Frameworks"; ls -la "$APP/Frameworks" || true
+          for f in "$APP"/Frameworks/*.framework; do
+            n=$(basename "$f" .framework)
+            plutil -lint "$f/Info.plist" || echo "BAD PLIST: $f"
+            exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$f/Info.plist" 2>/dev/null || echo MISSING)
+            [ -f "$f/$exe" ] || echo "MISSING EXECUTABLE: $f ($exe)"
+            mv=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$f/Info.plist" 2>/dev/null || echo none)
+            echo "$n exe=$exe min=$mv"
+          done
+          echo "== dylibs / symlinks"; find "$APP" -name "*.dylib" -o -type l | head -50
+          echo "== entitlements"; codesign -d --entitlements - "$APP" 2>&1 | head -20 || true
       - name: Package unsigned IPA (sign with AltStore / Sideloadly / your Apple ID)
         run: |
           mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr VMPP-ios-unsigned.ipa Payload
+          zip -qry VMPP-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-ios, path: VMPP-ios-unsigned.ipa }
 
@@ -140,11 +156,27 @@ jobs:
           perl -0pi -e 's#(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)#$1VMPP Torrents$2#' ios/Runner/Info.plist
           grep -n "PRODUCT_BUNDLE_IDENTIFIER" ios/Runner.xcodeproj/project.pbxproj | head -3
       - run: flutter build ios --release --no-codesign -t lib/main_torrents.dart
+      - name: Inspect app bundle
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          echo "== Info.plist lint"; plutil -lint "$APP/Info.plist"
+          plutil -p "$APP/Info.plist"
+          echo "== Frameworks"; ls -la "$APP/Frameworks" || true
+          for f in "$APP"/Frameworks/*.framework; do
+            n=$(basename "$f" .framework)
+            plutil -lint "$f/Info.plist" || echo "BAD PLIST: $f"
+            exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$f/Info.plist" 2>/dev/null || echo MISSING)
+            [ -f "$f/$exe" ] || echo "MISSING EXECUTABLE: $f ($exe)"
+            mv=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$f/Info.plist" 2>/dev/null || echo none)
+            echo "$n exe=$exe min=$mv"
+          done
+          echo "== dylibs / symlinks"; find "$APP" -name "*.dylib" -o -type l | head -50
+          echo "== entitlements"; codesign -d --entitlements - "$APP" 2>&1 | head -20 || true
       - name: Package unsigned IPA
         run: |
           mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr VMPP-Torrents-ios-unsigned.ipa Payload
+          zip -qry VMPP-Torrents-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: VMPP-Torrents-ios, path: VMPP-Torrents-ios-unsigned.ipa }
 
