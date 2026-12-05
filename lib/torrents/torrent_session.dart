@@ -27,6 +27,23 @@ String formatBytes(num bytes) {
   return '${v.toStringAsFixed(i == 0 ? 0 : 1)} ${units[i]}';
 }
 
+/// Well-known public trackers, used in addition to the torrent's own ones so
+/// peers are found even when the torrent's trackers are down or unreachable.
+final List<Uri> fallbackTrackers = [
+  'udp://tracker.opentrackr.org:1337/announce',
+  'http://tracker.opentrackr.org:1337/announce',
+  'udp://open.demonii.com:1337/announce',
+  'udp://open.stealth.si:80/announce',
+  'udp://tracker.torrent.eu.org:451/announce',
+  'udp://exodus.desync.com:6969/announce',
+  'udp://explodie.org:6969/announce',
+  'udp://tracker.dler.org:6969/announce',
+  'udp://opentracker.io:6969/announce',
+  'udp://tracker.openbittorrent.com:6969/announce',
+  'udp://tracker.qu.ax:6969/announce',
+  'udp://tracker.tiny-vps.com:6969/announce',
+].map(Uri.parse).toList();
+
 /// Short stable id for a torrent source (magnet info-hash or file name).
 String torrentKey(String source) {
   final m = RegExp(r'btih:([a-zA-Z0-9]+)').firstMatch(source);
@@ -57,6 +74,8 @@ class TorrentSession extends ChangeNotifier {
   bool paused = false;
   bool _closed = false;
   Timer? _ticker;
+  Timer? _dhtTimer;
+  StreamSubscription<List<Uri>>? _publicTrackers;
 
   String get key => torrentKey(source);
   bool get ready => _task != null && model != null;
@@ -93,7 +112,10 @@ class TorrentSession extends ChangeNotifier {
       if (source.toLowerCase().startsWith('magnet:')) {
         final magnet = dt.MagnetParser.parse(source);
         if (magnet == null) throw const FormatException('Invalid magnet link');
-        final meta = dt.MetadataDownloader.fromMagnet(source);
+        final meta = dt.MetadataDownloader(
+          magnet.infoHashString,
+          trackers: {...magnet.trackers, ...fallbackTrackers}.toList(),
+        );
         _meta = meta;
         meta.createListener()
           ..on<dt.MetaDataDownloadProgress>((e) {
@@ -142,16 +164,31 @@ class TorrentSession extends ChangeNotifier {
     );
     _task = task;
     await task.start();
-    if (magnet != null && magnet.trackers.isNotEmpty) {
-      final hex = magnet.infoHashString;
-      final hash = Uint8List.fromList(List.generate(
-          hex.length ~/ 2, (i) => int.parse(hex.substring(i * 2, i * 2 + 2), radix: 16)));
-      for (final t in magnet.trackers) {
-        try {
-          task.startAnnounceUrl(t, hash);
-        } catch (_) {}
-      }
+    // Find peers everywhere we can: the magnet's trackers, well-known public
+    // trackers, fresh public tracker lists from the internet, and DHT.
+    final announced = <String>{...m.announces.map((u) => '$u')};
+    void announce(Uri t) {
+      if (_closed || !announced.add('$t')) return;
+      try {
+        task.startAnnounceUrl(t, m.infoHashBuffer);
+      } catch (_) {}
     }
+
+    magnet?.trackers.forEach(announce);
+    fallbackTrackers.forEach(announce);
+    _publicTrackers = dt.findPublicTrackers().listen((list) => list.forEach(announce),
+        onError: (_) {});
+    for (final node in m.nodes) {
+      try {
+        task.addDHTNode(node);
+      } catch (_) {}
+    }
+    _dhtTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_closed || complete) return;
+      try {
+        task.requestPeersFromDHT();
+      } catch (_) {}
+    });
     if (streaming) {
       try {
         // Prepares the files for reading while downloading. Its own HTTP server
@@ -203,6 +240,8 @@ class TorrentSession extends ChangeNotifier {
   Future<void> close({bool deleteFiles = false}) async {
     _closed = true;
     _ticker?.cancel();
+    _dhtTimer?.cancel();
+    await _publicTrackers?.cancel();
     torrentMediaServer.removeStreams('$key/');
     try {
       await _meta?.stop();

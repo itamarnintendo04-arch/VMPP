@@ -13,24 +13,11 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: flutter pub get
-      - name: Get a legal test torrent (Debian installer)
+      - name: Get a legal test torrent (Ubuntu installer)
         run: |
-          base=https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/
-          name=$(curl -fsSL "$base" | grep -o 'debian-[0-9.]*-amd64-netinst.iso.torrent' | head -1)
+          base=https://releases.ubuntu.com/noble/
+          name=$(curl -fsSL "$base" | grep -o 'ubuntu-[0-9.]*-live-server-amd64.iso.torrent' | head -1)
+          echo "Using $name"
           curl -fsSL -o "$RUNNER_TEMP/test.torrent" "$base$name"
           echo "TEST_TORRENT=$RUNNER_TEMP/test.torrent" >> "$GITHUB_ENV"
-      - name: Ask the tracker directly (diagnostic)
-        continue-on-error: true
-        run: |
-          python3 - <<'PY'
-          import hashlib,urllib.parse,urllib.request,os,re
-          d=open(os.environ['TEST_TORRENT'],'rb').read()
-          i=d.index(b'4:info')+6
-          # bencoded info dict runs to the final 'e' of the outer dict
-          info=d[i:-1]
-          h=hashlib.sha1(info).digest()
-          q=urllib.parse.urlencode({'info_hash':h,'peer_id':b'-VM0001-123456789012','port':6881,'uploaded':0,'downloaded':0,'left':1,'compact':1})
-          r=urllib.request.urlopen('http://bttracker.debian.org:6969/announce?'+q,timeout=30).read()
-          print(h.hex(), len(r), r[:200])
-          PY
       - run: flutter test test/torrent_download_test.dart --reporter expanded

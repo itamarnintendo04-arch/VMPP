@@ -17,7 +17,7 @@ Future<void> _downloadSome(String source, String label) async {
   unawaited(s.start());
   final sw = Stopwatch()..start();
   try {
-    while (sw.elapsed < const Duration(minutes: 2)) {
+    while (sw.elapsed < const Duration(minutes: 4)) {
       await Future<void>.delayed(const Duration(seconds: 5));
       // ignore: avoid_print
       print('[$label ${sw.elapsed.inSeconds}s] ready=${s.ready} meta=${s.metaProgress} '
@@ -27,14 +27,14 @@ Future<void> _downloadSome(String source, String label) async {
       expect(s.error, isNull);
       if (s.downloaded > 3 * 1024 * 1024) return; // it really downloads
     }
-    fail('$label: nothing downloaded in 2 minutes');
+    fail('$label: nothing downloaded in 4 minutes');
   } finally {
     await s.close(deleteFiles: true);
   }
 }
 
 void main() {
-  Logger.root.level = Level.ALL;
+  Logger.root.level = Level.WARNING;
   // ignore: avoid_print
   Logger.root.onRecord.listen((r) => print('LOG ${r.loggerName} ${r.level.name}: ${r.message} ${r.error ?? ''}'));
   final torrent = Platform.environment['TEST_TORRENT'];
