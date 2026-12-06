@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'l10n.dart';
 import 'media_utils.dart';
@@ -27,6 +28,52 @@ class HomePage extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => PlayerPage(settings: settings, sources: sources, startIndex: index),
     ));
+  }
+
+  /// Opens a recent item. On iPhone/iPad the app's folder moves when a new
+  /// version is installed and temporary copies get cleaned up, so a saved
+  /// path can stop working: find the file at its new place, or explain.
+  Future<void> _openRecent(BuildContext context, String uri) async {
+    if (isNetwork(uri) || isTorrentSource(uri) || File(uri).existsSync()) {
+      _play(context, [uri]);
+      return;
+    }
+    final moved = await _relocate(uri);
+    if (!context.mounted) return;
+    if (moved != null) {
+      settings.savePosition(moved, settings.positionFor(uri));
+      settings.removeRecent(uri);
+      _play(context, [moved]);
+      return;
+    }
+    final again = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.file_open_outlined, size: 36),
+        title: Text(ctx.tr('file_gone_title')),
+        content: Text(ctx.tr('file_gone_body')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('open_files'))),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    settings.removeRecent(uri);
+    if (again == true) await _pickFiles(context);
+  }
+
+  /// Same file under the app's current container folder (iOS), if it exists.
+  static Future<String?> _relocate(String path) async {
+    final m = RegExp(r'/Containers/Data/Application/[0-9A-Fa-f-]+/(.+)$').firstMatch(path);
+    if (m == null) return null;
+    try {
+      final home = (await getApplicationDocumentsDirectory()).parent.path;
+      final candidate = p.join(home, m.group(1)!);
+      return File(candidate).existsSync() ? candidate : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _pickFiles(BuildContext context) async {
@@ -196,7 +243,7 @@ class HomePage extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textDirection: TextDirection.ltr,
                       ),
-                      onTap: () => _play(context, [uri]),
+                      onTap: () => _openRecent(context, uri),
                     ),
                   );
                 },

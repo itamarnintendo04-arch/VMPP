@@ -5,6 +5,9 @@ const Map<String, Map<String, String>> _strings = {
   'he': {
     'tagline': 'נגן וידאו ומוזיקה פרימיום – בחינם',
     'open_files': 'פתח קבצים',
+    'file_gone_title': 'הקובץ כבר לא נמצא כאן',
+    'file_gone_body': 'באייפון האפליקציה מקבלת עותק זמני של הקובץ, ואחרי עדכון או ניקוי של המכשיר העותק נמחק. הקובץ המקורי שלך לא נפגע – פשוט בחר אותו שוב.',
+    'bad_format_hint': 'הקובץ לא נקרא כסרטון. אם הוא עבד קודם – ייתכן שהעותק נמחק או שההורדה לא הושלמה. נסה לבחור אותו שוב.',
     'open_folder': 'פתח תיקייה',
     'open_url': 'פתח קישור / סטרים',
     'recent': 'נוגנו לאחרונה',
@@ -115,6 +118,9 @@ const Map<String, Map<String, String>> _strings = {
   'en': {
     'tagline': 'Premium video & music player – free',
     'open_files': 'Open files',
+    'file_gone_title': 'This file is no longer here',
+    'file_gone_body': 'On iPhone the app gets a temporary copy of the file, which is removed after an update or cleanup. Your original file is fine – just pick it again.',
+    'bad_format_hint': 'The file could not be read as media. If it worked before, the copy may have been removed or the download is incomplete. Try picking it again.',
     'open_folder': 'Open folder',
     'open_url': 'Open URL / stream',
     'recent': 'Recently played',

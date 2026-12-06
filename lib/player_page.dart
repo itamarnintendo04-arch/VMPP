@@ -96,8 +96,9 @@ class _PlayerPageState extends State<PlayerPage> {
     }));
     _subs.add(player.stream.error.listen((e) {
       if (!mounted || e.isEmpty) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('${context.tr('error')}: $e')));
+      final hint = e.toLowerCase().contains('recognize') ? '\n${context.tr('bad_format_hint')}' : '';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${context.tr('error')}: $e$hint'), duration: const Duration(seconds: 8)));
     }));
     _subs.add(player.stream.completed.listen((done) {
       if (done && _current != null && widget.remember) {
