@@ -215,13 +215,80 @@ class TorrentSession extends ChangeNotifier {
     final local = localPathIfComplete(f);
     if (local != null) return local;
     if (!streaming) throw StateError('The download has not finished yet');
-    final task = _task!;
     return torrentMediaServer.streamUrl(
       '$key/${f.path}',
       f.name,
       f.length,
-      (start, end) => task.createStream(filePosition: start, endPosition: end, fileName: f.name),
+      (start, end) => _read(f, start, end),
     );
+  }
+
+  /// Bytes [start, end) of [f], read straight from the file on disk as soon as
+  /// the pieces holding them are downloaded and verified. Unlike the library's
+  /// own createStream (one stream per file; a new one closes the previous), any
+  /// number of these can run at once - the player opens several requests
+  /// (start, end of the file, seeks) to recognise the format.
+  Stream<List<int>> _read(dt.TorrentFileModel f, int start, int end) async* {
+    final task = _task!;
+    final pieceLen = model!.pieceLength;
+    String path() {
+      for (final d in task.fileManager?.files ?? const []) {
+        if (d.originalFileName == f.path || d.originalFileName == f.name) return d.filePath;
+      }
+      return p.joinAll([saveDir.path, ...f.path.split('/')]);
+    }
+
+    bool have(int piece) {
+      if (complete) return true;
+      try {
+        return task.fileManager?.localHave(piece) ?? false;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    const chunk = 256 * 1024;
+    var pos = start;
+    var lastPriority = -1;
+    RandomAccessFile? raf;
+    try {
+      while (pos < end && !_closed) {
+        final piece = (f.offset + pos) ~/ pieceLen;
+        if (!have(piece)) {
+          if (piece != lastPriority) {
+            lastPriority = piece;
+            // Ask the downloader for exactly what the player is waiting for.
+            try {
+              task.pieceManager?.pieceSelector
+                  .setPriorityPieces({for (var i = piece; i < piece + 8; i++) i});
+            } catch (_) {}
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          continue;
+        }
+        final pieceEnd = (piece + 1) * pieceLen - f.offset;
+        var stop = pos + chunk;
+        if (stop > pieceEnd) stop = pieceEnd;
+        if (stop > end) stop = end;
+        try {
+          raf ??= await File(path()).open();
+          await raf.setPosition(pos);
+          final data = await raf.read(stop - pos);
+          if (data.isEmpty) {
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+            continue;
+          }
+          pos += data.length;
+          yield data;
+        } on FileSystemException {
+          await raf?.close();
+          raf = null;
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+      }
+    } finally {
+      await raf?.close();
+    }
   }
 
   void pause() {
