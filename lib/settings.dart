@@ -71,6 +71,11 @@ class AppSettings extends ChangeNotifier {
   bool get autoResume => _prefs.getBool('autoResume') ?? true;
   set autoResume(bool v) => _setBool('autoResume', v);
 
+  /// VMPP TV: fixed subtitle correction (seconds) for this TV, added to the
+  /// phone's delay. Negative = subtitles earlier.
+  double get tvSubOffset => _prefs.getDouble('tvSubOffset') ?? 0;
+  set tvSubOffset(double v) => _setDouble('tvSubOffset', v);
+
   /// VMPP TV: decode video in software (fixes a black picture on some TVs).
   bool get tvSoftwareDecode => _prefs.getBool('tvSoftwareDecode') ?? false;
   set tvSoftwareDecode(bool v) => _setBool('tvSoftwareDecode', v);

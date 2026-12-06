@@ -205,6 +205,19 @@ class _TvRemoteDialogState extends State<TvRemoteDialog> {
                 IconButton(icon: const Icon(Icons.add), onPressed: () => setDelay(delay + 0.1)),
               ]),
             ),
+            ListTile(
+              title: Text(ctx.tr('tv_sub_sync')),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                TextButton(
+                  onPressed: () => _send('subOffset', extra: {'delta': -0.1}),
+                  child: Text(ctx.tr('tv_sub_earlier')),
+                ),
+                TextButton(
+                  onPressed: () => _send('subOffset', extra: {'delta': 0.1}),
+                  child: Text(ctx.tr('tv_sub_later')),
+                ),
+              ]),
+            ),
           ]),
         );
       }),

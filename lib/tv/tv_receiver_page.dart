@@ -173,7 +173,7 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
     });
     _focus.requestFocus();
     _subDelay = (body['subtitleDelay'] as num?)?.toDouble() ?? 0;
-    await _prop('sub-delay', _subDelay.toString());
+    await _applySubDelay();
     await player.open(Media(url), play: true);
     final pos = Duration(milliseconds: (body['position'] as num?)?.toInt() ?? 0);
     unawaited(() async {
@@ -246,7 +246,9 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
         await _selectSubtitle(body['id'] as String? ?? 'no');
       case 'subDelay':
         _subDelay = (body['delay'] as num?)?.toDouble() ?? 0;
-        await _prop('sub-delay', _subDelay.toString());
+        await _applySubDelay();
+      case 'subOffset':
+        await _nudgeSubOffset((body['delta'] as num?)?.toDouble() ?? 0);
       case 'stop':
         await _stop();
         return;
@@ -254,6 +256,19 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
         await _toggleCompat();
     }
     _poke();
+  }
+
+  /// Phone's delay + this TV's own saved correction.
+  Future<void> _applySubDelay() =>
+      _prop('sub-delay', (_subDelay + widget.settings.tvSubOffset).toStringAsFixed(2));
+
+  /// Up/Down on the remote: move subtitles 0.1 s earlier/later, remembered on this TV.
+  Future<void> _nudgeSubOffset(double delta) async {
+    final v = ((widget.settings.tvSubOffset + delta) * 10).round() / 10;
+    widget.settings.tvSubOffset = v;
+    await _applySubDelay();
+    final txt = v == 0 ? '0' : '${v > 0 ? '+' : ''}${v.toStringAsFixed(1)}';
+    _showNotice('${context.tr('tv_sub_sync')}: $txt s');
   }
 
   /// Switches between hardware and software video decoding (some TVs show a
@@ -324,7 +339,11 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
         k == LogicalKeyboardKey.info ||
         k == LogicalKeyboardKey.f1) {
       _toggleCompat();
-    } else if (k != LogicalKeyboardKey.arrowUp && k != LogicalKeyboardKey.arrowDown) {
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      _nudgeSubOffset(-0.1); // subtitles earlier
+    } else if (k == LogicalKeyboardKey.arrowDown) {
+      _nudgeSubOffset(0.1); // subtitles later
+    } else {
       return KeyEventResult.ignored;
     }
     _poke();
