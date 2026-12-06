@@ -480,6 +480,45 @@ class _PlayerPageState extends State<PlayerPage> {
 
   String _titleOf(String uri) => widget.titles[uri] ?? displayName(uri);
 
+  Future<String> _getProp(String key) async {
+    final platform = player.platform;
+    if (platform is NativePlayer) {
+      try {
+        return await platform.getProperty(key);
+      } catch (_) {}
+    }
+    return '';
+  }
+
+  /// The subtitles actually on screen, in a form VMPP TV can reproduce:
+  /// a file (served over the LAN) or the id of a track inside the video.
+  /// Asks mpv directly, so automatic choices and subtitle files loaded
+  /// next to the video are carried over too.
+  Future<({String? url, String? id, String? title, String? language, bool off})>
+      _activeSubtitle() async {
+    if (_externalSelected && _externalSub != null) {
+      return (url: await _media.urlFor(_externalSub!), id: null, title: null, language: null, off: false);
+    }
+    final cur = player.state.track.subtitle;
+    var id = cur.id;
+    if (!_realTrack(id)) {
+      final sid = (await _getProp('sid')).trim();
+      if (sid.isEmpty || sid == 'no' || sid == 'auto') {
+        return (url: null, id: null, title: null, language: null, off: id == 'no' || sid == 'no');
+      }
+      id = sid;
+    }
+    if (await _getProp('current-tracks/sub/external') == 'yes') {
+      final file = await _getProp('current-tracks/sub/external-filename');
+      if (file.isNotEmpty) {
+        final url = isNetwork(file) ? file : await _media.urlFor(file);
+        return (url: url, id: null, title: null, language: null, off: false);
+      }
+    }
+    final track = player.state.tracks.subtitle.where((t) => t.id == id).firstOrNull;
+    return (url: null, id: id, title: track?.title, language: track?.language, off: false);
+  }
+
   Future<void> _castVmppTv() async {
     final device = await showDialog<TvDevice>(
       context: context,
@@ -490,21 +529,18 @@ class _PlayerPageState extends State<PlayerPage> {
     final client = TvClient(device);
     try {
       final url = await _media.lanUrlFor(src);
-      // Send exactly the subtitles chosen on the phone.
-      final cur = player.state.track.subtitle;
-      final useExternal = _externalSelected && _externalSub != null;
-      final sub = useExternal ? await _media.urlFor(_externalSub!) : null;
-      final embedded = !useExternal && _realTrack(cur.id);
+      // Send exactly the subtitles shown on the phone.
+      final sub = await _activeSubtitle();
       await player.pause();
       await client.play(
         url: url,
         title: _titleOf(src),
         position: player.state.position,
-        subtitleUrl: sub,
-        subtitleId: embedded ? cur.id : null,
-        subtitleTitle: embedded ? cur.title : null,
-        subtitleLanguage: embedded ? cur.language : null,
-        subtitleOff: !useExternal && cur.id == 'no',
+        subtitleUrl: sub.url,
+        subtitleId: sub.id,
+        subtitleTitle: sub.title,
+        subtitleLanguage: sub.language,
+        subtitleOff: sub.off,
         subtitleDelay: _subDelay,
         subtitleStyle: s.subtitleStyleJson(),
       );

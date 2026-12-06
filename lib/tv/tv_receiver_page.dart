@@ -178,8 +178,8 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
     final pos = Duration(milliseconds: (body['position'] as num?)?.toInt() ?? 0);
     unawaited(() async {
       await _waitForDuration();
-      await _applyPhoneSubtitle(body);
       if (pos > Duration.zero) await player.seek(pos);
+      await _applyPhoneSubtitle(body);
     }());
     _poke();
   }
@@ -206,8 +206,8 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
       await player.setSubtitleTrack(SubtitleTrack.no());
       return;
     }
-    // Track list can arrive a moment after the file opens.
-    for (var i = 0; i < 25; i++) {
+    // Track list can arrive a while after the file opens (big files over Wi-Fi).
+    for (var i = 0; i < 100; i++) {
       final list = player.state.tracks.subtitle;
       SubtitleTrack? match;
       for (final t in list) {
