@@ -266,6 +266,17 @@ class _TvRemoteDialogState extends State<TvRemoteDialog> {
       ]),
       actions: [
         TextButton.icon(
+          icon: const Icon(Icons.hide_image_outlined),
+          label: Text(context.tr('black_screen')),
+          onPressed: () async {
+            await _send('compat');
+            if (context.mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(context.tr('compat_sent'))));
+            }
+          },
+        ),
+        TextButton.icon(
           icon: const Icon(Icons.stop),
           label: Text(context.tr('stop')),
           onPressed: () async {

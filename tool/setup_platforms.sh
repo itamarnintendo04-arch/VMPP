@@ -25,6 +25,9 @@ if [ -d android ]; then
   grep -q 'android.permission.INTERNET' "$M" || patch 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>\n    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-feature android:name="android.software.leanback" android:required="false"/>\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>\n    <application#' "$M"
   patch 's#android:label="vmpp"#android:label="VMPP"#' "$M"
   # Needed to talk to smart TVs over plain HTTP (DLNA) and play http:// streams.
+  # Impeller renders media_kit video as a black picture on many Android TV
+  # GPUs; use the Skia renderer instead.
+  grep -q EnableImpeller "$M" || patch 's#</application>#    <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>\n    </application>#' "$M"
   grep -q usesCleartextTraffic "$M" || patch 's#<application#<application\n        android:usesCleartextTraffic="true"#' "$M"
   # Android TV launcher entry.
   grep -q LEANBACK_LAUNCHER "$M" || patch 's#(<category android:name="android.intent.category.LAUNCHER"\s*/>)#$1\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>#' "$M"

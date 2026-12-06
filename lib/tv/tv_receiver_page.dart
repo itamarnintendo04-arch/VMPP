@@ -43,6 +43,8 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
   /// Subtitle style sent by the phone (null = use this device's settings).
   Map<String, dynamic>? _phoneStyle;
   Timer? _overlayTimer;
+  String? _notice;
+  Timer? _noticeTimer;
 
   @override
   void initState() {
@@ -61,6 +63,7 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
 
   Future<void> _start() async {
     await _prop('slang', 'he,heb,iw,en,eng');
+    if (widget.settings.tvSoftwareDecode) await _prop('hwdec', 'no');
     if (widget.settings.subEncoding != 'auto') {
       await _prop('sub-codepage', widget.settings.subEncoding);
     }
@@ -94,6 +97,7 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
   @override
   void dispose() {
     _overlayTimer?.cancel();
+    _noticeTimer?.cancel();
     _server?.close(force: true);
     _udp?.close();
     _focus.dispose();
@@ -246,8 +250,30 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
       case 'stop':
         await _stop();
         return;
+      case 'compat':
+        await _toggleCompat();
     }
     _poke();
+  }
+
+  /// Switches between hardware and software video decoding (some TVs show a
+  /// black picture with hardware decoding).
+  Future<void> _toggleCompat() async {
+    final sw = !widget.settings.tvSoftwareDecode;
+    widget.settings.tvSoftwareDecode = sw;
+    await _prop('hwdec', sw ? 'no' : 'auto-safe');
+    // Re-open the video output at the current position.
+    await player.seek(player.state.position);
+    _showNotice(context.tr(sw ? 'compat_on' : 'compat_off'));
+  }
+
+  void _showNotice(String text) {
+    if (!mounted) return;
+    setState(() => _notice = text);
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _notice = null);
+    });
   }
 
   Future<void> _seekBy(Duration delta) async {
@@ -294,6 +320,10 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
       _seekBy(const Duration(seconds: 10));
     } else if (k == LogicalKeyboardKey.mediaStop) {
       _stop();
+    } else if (k == LogicalKeyboardKey.contextMenu ||
+        k == LogicalKeyboardKey.info ||
+        k == LogicalKeyboardKey.f1) {
+      _toggleCompat();
     } else if (k != LogicalKeyboardKey.arrowUp && k != LogicalKeyboardKey.arrowDown) {
       return KeyEventResult.ignored;
     }
@@ -332,6 +362,21 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
                     ),
                   ),
                   if (_overlay) Positioned(left: 0, right: 0, bottom: 0, child: _infoBar()),
+                  if (_notice != null)
+                    Positioned(
+                      top: 40,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                          decoration: BoxDecoration(
+                              color: Colors.black87, borderRadius: BorderRadius.circular(12)),
+                          child: Text(_notice!,
+                              style: const TextStyle(color: Colors.white, fontSize: 22)),
+                        ),
+                      ),
+                    ),
                 ])
               : _idle(context),
         ),
@@ -381,9 +426,17 @@ class _TvReceiverPageState extends State<TvReceiverPage> {
             const SizedBox(height: 12),
             LinearProgressIndicator(value: v.clamp(0.0, 1.0), minHeight: 6),
             const SizedBox(height: 8),
-            Text('${formatDuration(pos)} / ${formatDuration(dur)}',
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(color: Colors.white70, fontSize: 18)),
+            Row(children: [
+              Text('${formatDuration(pos)} / ${formatDuration(dur)}',
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(color: Colors.white70, fontSize: 18)),
+              const Spacer(),
+              Flexible(
+                child: Text(context.tr('compat_hint'),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(color: Colors.white54, fontSize: 16)),
+              ),
+            ]),
           ]);
         },
       ),

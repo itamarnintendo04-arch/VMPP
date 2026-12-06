@@ -71,6 +71,10 @@ class AppSettings extends ChangeNotifier {
   bool get autoResume => _prefs.getBool('autoResume') ?? true;
   set autoResume(bool v) => _setBool('autoResume', v);
 
+  /// VMPP TV: decode video in software (fixes a black picture on some TVs).
+  bool get tvSoftwareDecode => _prefs.getBool('tvSoftwareDecode') ?? false;
+  set tvSoftwareDecode(bool v) => _setBool('tvSoftwareDecode', v);
+
   // ---- Recents ----
   List<String> get recents => _prefs.getStringList('recents') ?? const [];
 
