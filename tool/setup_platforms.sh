@@ -136,4 +136,23 @@ if [ -d android ] || [ -d ios ] || [ -d windows ] || [ -d macos ]; then
   dart run flutter_launcher_icons -f "$CFG"
 fi
 
+# ---- iOS / macOS: use the "full" libmpv build (every decoder and demuxer,
+# e.g. Dolby AC-3/E-AC-3 "A52" audio in MKV files) instead of "default".
+use_full_libmpv() { # $1 = package, $2 = os, $3 = sha256 of the full archive
+  local dir
+  dir=$(python3 -c "import json,sys,urllib.parse as u
+for p in json.load(open('.dart_tool/package_config.json'))['packages']:
+    if p['name']==sys.argv[1]: print(u.unquote(p['rootUri'].replace('file://','')))" "$1")
+  [ -n "$dir" ] && [ -f "$dir/$2/Makefile" ] || { echo "WARN: $1 not found"; return 0; }
+  perl -pi -e "s/^MPV_XCFRAMEWORKS_VERSION=.*/MPV_XCFRAMEWORKS_VERSION=v0.6.0/; s/-video-default\.tar\.gz/-video-full.tar.gz/; s/^MPV_XCFRAMEWORKS_SHA256SUM=.*/MPV_XCFRAMEWORKS_SHA256SUM=$3/" "$dir/$2/Makefile"
+  rm -rf "$dir/$2/.cache" "$dir/$2/Frameworks"
+  echo "libmpv full build: $1"
+  grep -n "video-full\|SHA256SUM=" "$dir/$2/Makefile"
+}
+if [ -d ios ] || [ -d macos ]; then
+  flutter pub get
+  [ -d ios ] && use_full_libmpv media_kit_libs_ios_video ios 652047297624170bfd172ef25a99e49603c032d189a1761335edcb36db55b7ee
+  [ -d macos ] && use_full_libmpv media_kit_libs_macos_video macos 20c5add312f4cdb2a9cbf589fcf4495973575db3d90a140747c331690156364e
+fi
+
 echo "VMPP platforms ready: $PLATFORMS (icon: $APP_ICON)"
